@@ -399,14 +399,18 @@ def parse_ts(s: str | None) -> float | None:
 def test_full_parse(args, af: Airflow) -> None:
     """Test 6: restart the DAG processor and time one full parse of every DAG.
 
-    Start = DAG processor container start time; end = the latest
-    last_parsed_time once every DAG was parsed after the start. Both come
-    from the cluster (same clock). CPU and peak memory come from the
-    container's cgroup, which starts at zero with the new container."""
+    End = the latest last_parsed_time once every DAG was parsed after the
+    restart. Two start points, both from the cluster clock:
+      pod start (main number): includes fetching the DAG files (git-sync
+        init container, or the bundle clone inside the processor)
+      container start: the DAG processor container only
+    CPU and peak memory come from the container's cgroup, which starts at
+    zero with the new container."""
     base, env, run_id = open_run(args, af, "full-parse")
     expected = env["dags"]["size"] + 1  # + probe DAG
     fields = ["run_id", "mode", "size", "test", "iteration", "dags_parsed",
-              "parse_all_s", "wall_s", "cpu_s", "mem_peak_mb", "status"]
+              "parse_from_pod_s", "parse_from_container_s", "wall_s",
+              "cpu_s", "mem_peak_mb", "status"]
     out = base / "full_parse.csv"
     with out.open("w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=fields)
@@ -417,6 +421,7 @@ def test_full_parse(args, af: Airflow) -> None:
             sh("kubectl -n airflow rollout status deploy/airflow-dag-processor --timeout=600s")
             pod = json.loads(sh("kubectl -n airflow get pods -l component=dag-processor -o json"))["items"]
             pod = [p for p in pod if not p["metadata"].get("deletionTimestamp")][0]
+            pod_started = parse_ts(pod["status"]["startTime"])
             started = parse_ts(next(c["state"]["running"]["startedAt"] for c in pod["status"]["containerStatuses"]
                                     if c["name"] == "dag-processor"))
             deadline = time.time() + TIMEOUT_S
@@ -434,14 +439,16 @@ def test_full_parse(args, af: Airflow) -> None:
             row = {
                 "run_id": run_id, "mode": env["mode"], "size": env["dags"]["size"], "test": "6-full-parse",
                 "iteration": i, "dags_parsed": parsed,
-                "parse_all_s": f"{last - started:.3f}" if last else "",
+                "parse_from_pod_s": f"{last - pod_started:.3f}" if last else "",
+                "parse_from_container_s": f"{last - started:.3f}" if last else "",
                 "wall_s": f"{time.time() - wall0:.3f}",
                 "cpu_s": f"{stats['cpu_s']:.2f}", "mem_peak_mb": f"{stats['mem_peak_mb']:.1f}",
                 "status": status,
             }
             w.writerow(row)
             fh.flush()
-            print(f"  full-parse #{i:<2d} parsed={parsed}/{expected} parse_all={row['parse_all_s'] or '-'}s "
+            print(f"  full-parse #{i:<2d} parsed={parsed}/{expected} from_pod={row['parse_from_pod_s'] or '-'}s "
+                  f"from_container={row['parse_from_container_s'] or '-'}s "
                   f"cpu={row['cpu_s']}s peak={row['mem_peak_mb']}MB  {status}")
             time.sleep(args.pause)
     print(f"wrote {out.relative_to(ROOT)}")

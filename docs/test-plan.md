@@ -1,56 +1,181 @@
 # Test plan
 
-Version: 0.1 (DRAFT, not yet frozen)
+Version: 0.2 (DRAFT, not yet frozen)
 
 This plan is frozen with a git tag (`plan-v1`) before the first measured run.
 After the tag, any change is a new version with the reason written below, and
 results say which plan version they were run under.
 
+Runs made before the tag are dry runs. They check that the tools work, are
+kept out of `results/` (in `results/_dry-run/`, not committed) and are never
+reported as results.
+
 ## Setup that stays the same in both modes
 
-- Same cluster, Airflow version, Helm chart version and resource limits.
-- Only the DAG delivery mode changes.
-- Same Git refresh interval in both modes (GitSync `period` and the bundle's
-  `refresh_interval`).
-- Same DAG processor settings (parse interval, number of parsing processes).
-- Every result file records hardware, versions and all of these settings.
+- Same cluster, Airflow version, Helm chart version and resource limits
+  (`platform/versions.env`, `platform/values/base.yaml`).
+- Only the DAG delivery mode changes (`platform/values/mode-*.yaml`).
+- Same Git refresh interval in both modes: 30 s (GitSync `period` and the
+  bundle's `refresh_interval`).
+- Same DAG processor settings: `refresh_interval` 30 s,
+  `min_file_process_interval` 30 s, `parsing_processes` 2,
+  `file_parsing_sort_mode` modified_time.
+- Same Git server for both modes: Gitea inside the cluster, so internet
+  latency is not part of any number.
+- Same DAG layout for the main comparison: one repository, `airflow-dags`,
+  with one folder per team (`teams/team-NN/dags/`). See test 4 for the
+  separate multi-repository variant.
+- Every result folder records hardware, power state, versions, Helm values and
+  these settings (`environment.json`).
+
+## Machine conditions for official runs
+
+The measurement script refuses an official run unless the first three hold;
+the others are checked by hand and written in the run notes.
+
+- The `plan-v1` tag exists and the lab repository has no uncommitted changes.
+- The Mac is on the charger. Low Power Mode is off.
+- Same Colima VM for every run: profile `airflow-lab`, 8 CPU, 20 GB RAM.
+- Only Finder, the terminal and the editor are open.
+- No heavy background work before starting (for example `mediaanalysisd` or
+  Spotlight indexing): the load average outside the VM is noted.
+- Automatic macOS updates are off until both modes are measured. No macOS,
+  Colima, Docker or tool updates between the two modes.
+- Runs start with `caffeinate -i`, so the Mac does not sleep.
 
 ## Sizes
 
-100, 1,000 and 5,000 generated DAGs. If the machine cannot run a size, the
-report says so and stops at the largest size that worked.
+100, 1,000 and 5,000 generated DAGs, plus one probe DAG (`lab_probe`) used by
+test 5. If the machine cannot run a size, the report says so and stops at the
+largest size that worked.
 
-## Timer points (proposed, to confirm before freezing)
+## Timer points
+
+All timer points are taken on the Mac clock, so a clock difference between the
+Mac and the VM does not enter the numbers.
 
 | Point | Meaning |
 |---|---|
 | T0 | `git push` to the DAG repository returns |
-| T1 | The new file is present in the scheduler's DAG source (file on disk for GitSync, new bundle version for GitDagBundle) |
-| T2 | The Airflow REST API returns the new DAG version (checked by a marker value inside the DAG) |
+| T1 | The scheduler's DAG source has the new commit. GitSync: the git-sync link in the DAG processor (`/opt/airflow/dags/repo`) points to the commit. GitDagBundle: the DAG processor reports the commit as the bundle's current version (exact check written down when the mode is built, before the tag). |
+| T2 | The Airflow REST API returns the DAG with the new marker in its description |
 
 The deploy time is **T2 − T0**. T1 − T0 (delivery) and T2 − T1 (parsing) are
 also reported, so the effect of the refresh interval and the parse interval can
 be told apart. CI time is measured separately and not included in T2 − T0.
+
+Polling: T1 every 0.2 s, T2 every 0.5 s. An iteration that does not reach T2
+within 600 s is recorded as a timeout and kept.
+
+### Wait between iterations
+
+Each iteration starts after a minimum pause of 5 s plus a random wait of 0 to
+30 s (one refresh interval), from a fixed seed that is recorded. A fixed pause
+would make every push land at the same point of the 30 s refresh cycle and
+bias the delivery time (seen in dry runs).
 
 ## Tests
 
 | # | Test | Recorded | Runs |
 |---|---|---|---|
 | 1 | Deploy one changed DAG | T2 − T0, plus T1 − T0 and T2 − T1 | 10 per mode and size |
-| 2 | Roll back that change (revert commit) | Time until the API returns the old version | 10 per mode and size |
+| 2 | Roll back that change (revert commit) | Same as test 1, until the API returns the old marker | 10 per mode and size |
 | 3 | Push broken DAGs | For each type of break: stopped by CI or not; effect on Airflow if not | Every break type once per mode |
 | 4 | 10 teams push at the same time | Per-team deploy time, failures, effect on other teams | 10 per mode and size |
-| 5 | Change code while a run is in progress | Which version later tasks and reruns used | Until the answer is clear for both modes |
-| 6 | Full parse of all DAGs | Total parse time, peak CPU and memory of the DAG processor | 10 per mode and size |
+| 5 | Change code while a run is in progress | Which version later tasks and reruns used | 3 per mode, until the answer is clear |
+| 6 | Full parse of all DAGs | Total parse time, CPU seconds and peak memory of the DAG processor | 10 per mode and size |
+| 7 | Migrate from GitSync to GitDagBundle | Steps, time, what broke, effect on DAGs and runs | 3 per size |
 | B | Baseline: copy the same DAG by hand | T2 − T0 with T0 = start of copy | 10 per size |
+
+Tests 1 and 2 run as pairs: deploy, then roll back the same change. The
+changed DAG is the first simple DAG of team-01 in the generator's manifest.
+The fixed seed makes it the same DAG at every size.
+
+### Test 3: break types
+
+Each break is pushed as one changed file, through the CI checks first:
+
+1. Python syntax error
+2. Import of a module that does not exist
+3. Duplicate `dag_id` (same id in two files)
+4. Missing owner or missing tags
+5. Parse time above the limit (slow top-level code)
+6. Exception raised at import time
+7. A cycle between tasks
+
+For each break: did CI stop it? If it reached Airflow, what happened: an
+import error only for that file, or an effect on other DAGs?
+
+### Test 4: 10 teams at the same time
+
+Main comparison: all 10 teams push one changed DAG each to the shared
+repository at the same moment. Pushes that are rejected because another team
+pushed first are retried with a rebase, and the retries are counted. Recorded
+per team: T2 − T0, retries, failures, and whether other teams' DAGs were
+affected.
+
+Separate variant, reported on its own and not mixed with the main comparison:
+GitDagBundle with 10 repositories and 10 bundles (one per team). The Helm
+chart supports one git-sync repository, so GitSync has no matching setup.
+The variant shows what the bundle layout allows, not a like-for-like
+comparison.
+
+### Test 5: code change during a run
+
+1. Trigger `lab_probe` (3 steps, 60 s each; each step prints its marker).
+2. While step 1 runs, change the marker and push.
+3. Wait until the run ends, then clear and rerun step 1.
+4. Read the marker each step printed from the task logs.
+
+Recorded: which marker steps 2 and 3 used, and which marker the rerun used.
+
+### Test 6: full parse
+
+The DAG processor is restarted. Two times are recorded, both from the
+cluster clock:
+
+- **From pod start** (main number): pod start until every DAG has a
+  `last_parsed_time` after the restart. This includes getting the DAG files:
+  the git-sync init container for GitSync, and the bundle clone for
+  GitDagBundle.
+- **From container start**: the same end point, from the start of the DAG
+  processor container.
+
+The main number uses pod start because the two modes fetch the files at
+different moments (GitSync before the container starts, GitDagBundle inside
+it). Timing from container start alone would favour GitSync.
+
+CPU seconds and peak memory come from the DAG processor container's cgroup,
+which starts at zero with the new container.
+
+### Test 7: migration
+
+Starting from the GitSync setup with DAGs loaded and one DAG run in progress:
+
+1. Switch the Helm values from `mode-gitsync.yaml` to `mode-gitdagbundle.yaml`
+   and upgrade the release.
+2. Record every step needed (values changes, connections, images), the time
+   until all DAGs are visible again, import errors, and what happened to the
+   run in progress and to DAG run history.
+
+Done 3 times per size. Known problems reported by others (Helm chart settings,
+images without the Git provider) are checked and written down.
+
+### Baseline B: by hand
+
+A third setup without Git: a plain DAG folder (LocalDagBundle). The changed
+file is copied into the DAG processor's folder with `kubectl cp`. T0 is the
+start of the copy; T2 as above. Used only to judge any "faster than by hand"
+claim.
 
 ### Expected results stated in advance
 
 - Test 5: GitDagBundle records a bundle version for each DAG run, and GitSync
   does not, so GitDagBundle is expected to keep a run on its original code. The
   test checks this documented behavior.
-- Test 6: parsing works the same way once files are on disk, so little difference
-  between the modes is expected. A large difference would need explaining.
+- Test 6: parsing works the same way once files are on disk, so little
+  difference between the modes is expected in the time from container start.
+  A large difference would need explaining.
 
 ## Reporting rules
 
@@ -59,7 +184,16 @@ be told apart. CI time is measured separately and not included in T2 − T0.
 - Do not drop a test after seeing its results.
 - Publish the result whichever mode wins, including "no difference".
 - A "faster than manual" claim needs the baseline (test B).
+- Dry runs are never reported as results.
 
 ## Change log
 
+- 0.2: Fixed values for the shared settings (30 s refresh and parse intervals,
+  2 parsing processes, local Git server, one shared repository). Concrete T1
+  for GitSync; all timer points on the Mac clock. Random wait between
+  iterations (dry runs showed that a fixed pause biases delivery time).
+  Machine conditions for official runs. Test 3 break types. Test 4: shared
+  repository as the main comparison, multi-repository GitDagBundle as a
+  separate variant. Test 5 procedure. Test 6 timed from pod start, so both
+  modes include fetching the files. New test 7 (migration). Baseline B setup.
 - 0.1: first draft.
