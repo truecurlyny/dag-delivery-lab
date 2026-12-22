@@ -1,0 +1,19 @@
+# Mode A: GitSync. A git-sync sidecar pulls the DAG repository into the DAG
+# folder of the scheduler and the DAG processor. Airflow reads it as a normal
+# local folder (LocalDagBundle "dags-folder").
+dags:
+  gitSync:
+    enabled: true
+    repo: http://gitea.git.svc.cluster.local:3000/lab/airflow-dags.git
+    branch: main
+    ref: main
+    rev: HEAD
+    depth: 1
+    subPath: ""
+    # Same refresh interval as GitDagBundle's refresh_interval (30 s).
+    period: 30s
+    maxFailures: 0
+    recommendedProbeSetting: true
+    resources:
+      requests: {cpu: "100m", memory: "128Mi"}
+      limits: {cpu: "1", memory: "512Mi"}

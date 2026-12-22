@@ -1,0 +1,17 @@
+# One-node Kubernetes cluster for the lab.
+# The node image is set by up.sh from versions.env.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      # Gitea (local Git server), NodePort 30300 -> 127.0.0.1:3300
+      - containerPort: 30300
+        hostPort: 3300
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+      # Airflow API server and UI, NodePort 30808 -> 127.0.0.1:8080
+      - containerPort: 30808
+        hostPort: 8080
+        listenAddress: "127.0.0.1"
+        protocol: TCP

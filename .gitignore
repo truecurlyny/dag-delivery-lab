@@ -16,3 +16,6 @@ generator/out/
 .DS_Store
 .vscode/
 .idea/
+
+# Dry runs (not official results; official runs go to results/<run-id>/)
+results/_dry-run/

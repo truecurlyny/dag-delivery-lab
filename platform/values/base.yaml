@@ -1,0 +1,73 @@
+# Airflow Helm values shared by BOTH delivery modes.
+# Anything that could change the timings lives here, so both modes get the
+# same settings. Only values/mode-*.yaml differ between the modes.
+
+images:
+  airflow:
+    repository: apache/airflow
+    tag: "3.2.2"
+    pullPolicy: IfNotPresent
+
+executor: LocalExecutor
+
+# Own Postgres (platform/manifests/postgres.yaml), not the chart's subchart.
+postgresql:
+  enabled: false
+redis:
+  enabled: false
+statsd:
+  enabled: false
+# Not needed for these tests; off in both modes to save resources.
+triggerer:
+  enabled: false
+
+data:
+  metadataSecretName: airflow-metadata
+
+# up.sh uses `helm --wait`; with Helm hooks the migration job would only start
+# after the pods are ready, and the pods wait for the migration (deadlock).
+migrateDatabaseJob:
+  useHelmHooks: false
+  applyCustomEnv: false
+createUserJob:
+  useHelmHooks: false
+  applyCustomEnv: false
+
+apiServer:
+  service:
+    type: NodePort
+    ports:
+      - name: api-server
+        port: 8080
+        nodePort: 30808
+  resources:
+    requests: {cpu: "500m", memory: "1Gi"}
+    limits: {cpu: "2", memory: "2Gi"}
+
+scheduler:
+  resources:
+    requests: {cpu: "500m", memory: "1Gi"}
+    limits: {cpu: "2", memory: "3Gi"}
+
+dagProcessor:
+  enabled: true
+  resources:
+    requests: {cpu: "1", memory: "2Gi"}
+    limits: {cpu: "2", memory: "4Gi"}
+
+config:
+  core:
+    load_examples: "False"
+    dagbag_import_timeout: "30"
+  dag_processor:
+    # How often the processor lists files / refreshes bundles (default 300).
+    refresh_interval: "30"
+    # How often an unchanged file is parsed again (default 30).
+    min_file_process_interval: "30"
+    parsing_processes: "2"
+    file_parsing_sort_mode: modified_time
+    dag_file_processor_timeout: "50"
+    bundle_refresh_check_interval: "5"
+    print_stats_interval: "30"
+  api:
+    expose_config: "True"
