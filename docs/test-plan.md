@@ -57,14 +57,14 @@ Mac and the VM does not enter the numbers.
 | Point | Meaning |
 |---|---|
 | T0 | `git push` to the DAG repository returns |
-| T1 | The scheduler's DAG source has the new commit. GitSync: the git-sync link in the DAG processor (`/opt/airflow/dags/repo`) points to the commit. GitDagBundle: the DAG processor reports the commit as the bundle's current version (exact check written down when the mode is built, before the tag). |
+| T1 | The scheduler's DAG source has the new commit. GitSync: the git-sync link in the DAG processor (`/opt/airflow/dags/repo`) points to the commit. GitDagBundle: the `version` column of the bundle's row in the `dag_bundle` table (`select version from dag_bundle where name = 'lab-dags'`) equals the commit. The DAG processor writes it after it refreshes the bundle and before it parses the changed files. |
 | T2 | The Airflow REST API returns the DAG with the new marker in its description |
 
 The deploy time is **T2 − T0**. T1 − T0 (delivery) and T2 − T1 (parsing) are
 also reported, so the effect of the refresh interval and the parse interval can
 be told apart. CI time is measured separately and not included in T2 − T0.
 
-Polling: T1 every 0.2 s, T2 every 0.5 s. An iteration that does not reach T2
+Polling: T1 every 0.2 s, T2 every 0.25 s, both at the same time from T0. When parsing is faster than the polling, T2 − T1 can be near zero or slightly negative; that is reported as "below resolution", not as a real number. An iteration that does not reach T2
 within 600 s is recorded as a timeout and kept.
 
 ### Wait between iterations
@@ -122,7 +122,7 @@ comparison.
 
 ### Test 5: code change during a run
 
-1. Trigger `lab_probe` (3 steps, 60 s each; each step prints its marker).
+1. Trigger `lab_probe` (3 steps, 120 s each; each step prints its marker). 120 s leaves time for the change to arrive and be parsed (up to about 60 s with GitSync at 1,000 DAGs) before step 2 starts; the script records whether it did.
 2. While step 1 runs, change the marker and push.
 3. Wait until the run ends, then clear and rerun step 1.
 4. Read the marker each step printed from the task logs.

@@ -1,0 +1,11 @@
+# Baseline B: no Git. A plain DAG folder on a volume shared by the scheduler
+# and the DAG processor (LocalDagBundle "dags-folder", the chart default).
+# Files are copied in by hand (`kubectl cp`); see tests/measure.py baseline.
+dags:
+  gitSync:
+    enabled: false
+  persistence:
+    enabled: true
+    size: 5Gi
+    accessMode: ReadWriteOnce
+    storageClassName: standard

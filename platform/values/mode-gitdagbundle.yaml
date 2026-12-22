@@ -1,0 +1,18 @@
+# Mode B: GitDagBundle. The DAG processor (and the task runner) clone the
+# repository themselves; every commit becomes a bundle version, and each DAG
+# run records the version it started with. No git-sync sidecar.
+dags:
+  gitSync:
+    enabled: false
+
+dagProcessor:
+  dagBundleConfigList:
+    - name: lab-dags
+      classpath: "airflow.providers.git.bundles.git.GitDagBundle"
+      kwargs:
+        # Public repository on the lab's Gitea, so no connection is needed;
+        # the bundle logs that it continues with repo_url only.
+        repo_url: "http://gitea.git.svc.cluster.local:3000/lab/airflow-dags.git"
+        tracking_ref: "main"
+        # Same refresh interval as GitSync's period (30 s).
+        refresh_interval: 30

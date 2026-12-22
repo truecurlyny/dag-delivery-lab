@@ -33,7 +33,7 @@ import random
 import shutil
 from pathlib import Path
 
-GENERATOR_VERSION = "1"
+GENERATOR_VERSION = "2"
 DEFAULT_MARKER = "v0"
 
 HEADER = '''\
@@ -125,7 +125,7 @@ from airflow.sdk import DAG
 # Test 5 changes this value while a run is in progress, then checks which
 # value the later tasks and reruns printed.
 MARKER = "{marker}"
-STEP_SECONDS = 60
+STEP_SECONDS = 120
 
 
 def _step(step: int) -> str:
@@ -271,7 +271,8 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=20261221)
     ap.add_argument("--teams", type=int, default=10)
     ap.add_argument("--heavy-share", type=float, default=0.2)
-    ap.add_argument("--out", type=Path, default=Path(__file__).parent / "out" / "airflow-dags")
+    ap.add_argument("--out", type=Path, required=True,
+                    help="output folder (keep it outside synced folders such as iCloud Desktop/Documents)")
     args = ap.parse_args()
 
     m = generate(args.out, args.count, args.seed, args.teams, args.heavy_share)

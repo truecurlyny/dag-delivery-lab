@@ -45,8 +45,33 @@ docs/           test plan and notes
 
 ## Running it
 
-Not ready yet. The goal is a single command that builds the cluster, generates
-the DAGs and runs the tests on a laptop.
+Needs: Colima (or another Docker engine), kind, helm, kubectl, Python 3.
+Every version is pinned in [platform/versions.env](platform/versions.env).
+
+```bash
+platform/up.sh --mode gitsync --count 100      # or --mode gitdagbundle / --mode local
+generator/publish.sh --count 1000              # change the number of DAGs
+
+tests/measure.py deploy-rollback --runs 10     # tests 1 and 2
+tests/measure.py broken-dags                   # test 3
+tests/measure.py teams --runs 10               # test 4
+tests/measure.py code-change --runs 3          # test 5
+tests/measure.py full-parse --runs 10          # test 6
+tests/measure.py migrate --runs 3              # test 7 (starts in gitsync)
+tests/measure.py baseline --runs 10            # baseline B (mode local)
+
+platform/down.sh                               # delete the cluster
+```
+
+Generated DAGs, team clones and CI output go to a work folder,
+`~/.dag-delivery-lab` by default (set `LAB_WORK_DIR` to change it). Keep it
+**outside synced folders** such as iCloud Desktop/Documents, Dropbox or
+OneDrive: sync made conflict copies of DAG files, blocked file reads and adds
+CPU load while the lab rewrites thousands of files.
+
+Runs without `--official` are dry runs and go to `results/_dry-run/`.
+`--official` is refused until the test plan is frozen (tag `plan-v1`), the
+repository is clean and the computer is on AC power.
 
 ## Background
 

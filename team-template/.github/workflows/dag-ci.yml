@@ -1,0 +1,31 @@
+# CI for a team's DAG repository. Runs the same checks the lab runs locally
+# (team-template/ci/check_dags.py) with the same Airflow version.
+name: dag-ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check-dags:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AIRFLOW_VERSION: "3.2.2"
+      PYTHON_VERSION: "3.13"
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install Airflow (official constraints)
+        run: |
+          pip install "apache-airflow==${AIRFLOW_VERSION}" \
+            --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${PYTHON_VERSION}.txt"
+
+      - name: Check DAGs
+        run: python ci/check_dags.py dags --max-parse-seconds 2

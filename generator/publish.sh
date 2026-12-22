@@ -3,7 +3,9 @@
 #
 #   generator/publish.sh --count 100 [--seed N]
 #
-# The working copy lives in generator/out/airflow-dags (not committed).
+# The working copy lives in $LAB_WORK_DIR/airflow-dags (default
+# ~/.dag-delivery-lab). Keep it outside synced folders such as iCloud
+# Desktop/Documents: sync makes conflict copies and blocks reads.
 # Re-running with another --count replaces the generated files in one commit.
 set -euo pipefail
 
@@ -22,7 +24,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-REPO_DIR="$HERE/out/airflow-dags"
+WORK="${LAB_WORK_DIR:-$HOME/.dag-delivery-lab}"
+REPO_DIR="$WORK/airflow-dags"
 REMOTE="http://$GITEA_USER:$GITEA_PASSWORD@127.0.0.1:$GITEA_HOST_PORT/$GITEA_USER/airflow-dags.git"
 
 mkdir -p "$REPO_DIR"
