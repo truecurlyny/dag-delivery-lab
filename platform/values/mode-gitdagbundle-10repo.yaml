@@ -1,0 +1,71 @@
+# Test 4 variant (reported on its own, docs/test-plan.md "Test 4"):
+# GitDagBundle with 10 repositories and 10 bundles, one per team. The DAG files
+# are the same as in the main runs, split by team: repository lab/team-NN-dags
+# holds teams/team-NN/dags/ (team-01 also holds lab_probe). Same settings as
+# mode-gitdagbundle.yaml, so only the repository layout differs.
+dags:
+  gitSync:
+    enabled: false
+
+dagProcessor:
+  dagBundleConfigList:
+    - name: team-01
+      classpath: "airflow.providers.git.bundles.git.GitDagBundle"
+      kwargs:
+        repo_url: "http://gitea.git.svc.cluster.local:3000/lab/team-01-dags.git"
+        tracking_ref: "main"
+        refresh_interval: 30
+    - name: team-02
+      classpath: "airflow.providers.git.bundles.git.GitDagBundle"
+      kwargs:
+        repo_url: "http://gitea.git.svc.cluster.local:3000/lab/team-02-dags.git"
+        tracking_ref: "main"
+        refresh_interval: 30
+    - name: team-03
+      classpath: "airflow.providers.git.bundles.git.GitDagBundle"
+      kwargs:
+        repo_url: "http://gitea.git.svc.cluster.local:3000/lab/team-03-dags.git"
+        tracking_ref: "main"
+        refresh_interval: 30
+    - name: team-04
+      classpath: "airflow.providers.git.bundles.git.GitDagBundle"
+      kwargs:
+        repo_url: "http://gitea.git.svc.cluster.local:3000/lab/team-04-dags.git"
+        tracking_ref: "main"
+        refresh_interval: 30
+    - name: team-05
+      classpath: "airflow.providers.git.bundles.git.GitDagBundle"
+      kwargs:
+        repo_url: "http://gitea.git.svc.cluster.local:3000/lab/team-05-dags.git"
+        tracking_ref: "main"
+        refresh_interval: 30
+    - name: team-06
+      classpath: "airflow.providers.git.bundles.git.GitDagBundle"
+      kwargs:
+        repo_url: "http://gitea.git.svc.cluster.local:3000/lab/team-06-dags.git"
+        tracking_ref: "main"
+        refresh_interval: 30
+    - name: team-07
+      classpath: "airflow.providers.git.bundles.git.GitDagBundle"
+      kwargs:
+        repo_url: "http://gitea.git.svc.cluster.local:3000/lab/team-07-dags.git"
+        tracking_ref: "main"
+        refresh_interval: 30
+    - name: team-08
+      classpath: "airflow.providers.git.bundles.git.GitDagBundle"
+      kwargs:
+        repo_url: "http://gitea.git.svc.cluster.local:3000/lab/team-08-dags.git"
+        tracking_ref: "main"
+        refresh_interval: 30
+    - name: team-09
+      classpath: "airflow.providers.git.bundles.git.GitDagBundle"
+      kwargs:
+        repo_url: "http://gitea.git.svc.cluster.local:3000/lab/team-09-dags.git"
+        tracking_ref: "main"
+        refresh_interval: 30
+    - name: team-10
+      classpath: "airflow.providers.git.bundles.git.GitDagBundle"
+      kwargs:
+        repo_url: "http://gitea.git.svc.cluster.local:3000/lab/team-10-dags.git"
+        tracking_ref: "main"
+        refresh_interval: 30

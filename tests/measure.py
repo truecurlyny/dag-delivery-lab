@@ -5,7 +5,7 @@
     tests/measure.py full-parse --runs 10           # test 6
     tests/measure.py code-change --runs 3           # test 5
     tests/measure.py broken-dags [--ci-only]        # test 3
-    tests/measure.py teams --runs 10                # test 4
+    tests/measure.py teams --runs 10                # test 4 (also the 10-repo variant)
     tests/measure.py migrate --runs 3               # test 7 (starts in gitsync)
     tests/measure.py baseline --runs 10             # baseline B (mode local)
     tests/measure.py env                            # only record the environment
@@ -27,6 +27,8 @@ Timer points (docs/test-plan.md):
       gitsync: the git-sync link in the DAG processor points to the commit
       gitdagbundle: dag_bundle.version (written by the DAG processor after
       it refreshes the bundle) equals the commit
+      gitdagbundle-10repo (test 4 variant): the same, in the row of the
+      team's own bundle (team-NN)
   T2  the Airflow REST API returns the DAG with the new marker
 All three are taken on the Mac clock, so no clock offset between the Mac and
 the VM enters the numbers. Polling resolution: T1 0.2 s, T2 0.25 s.
@@ -275,6 +277,9 @@ class StreamWatcher:
 
 
 BUNDLE_NAME = "lab-dags"
+# Test 4 variant: GitDagBundle with one repository and one bundle per team
+# (platform/values/mode-gitdagbundle-10repo.yaml). Reported on its own.
+TEN_REPO_MODE = "gitdagbundle-10repo"
 
 
 def make_watcher(mode: str) -> StreamWatcher:
@@ -288,6 +293,14 @@ def make_watcher(mode: str) -> StreamWatcher:
     if mode == "gitdagbundle":
         # The DAG processor writes the bundle's current commit to dag_bundle.version.
         q = f"select version from dag_bundle where name = '{BUNDLE_NAME}'"
+        return StreamWatcher([
+            "kubectl", "-n", "airflow", "exec", "postgres-0", "--", "sh", "-c",
+            f'while :; do psql -U airflow -d airflow -Atc "{q}"; sleep {T1_POLL_S}; done',
+        ])
+    if mode == TEN_REPO_MODE:
+        # One row per team bundle; each line is "team-NN=<commit>".
+        q = ("select name || '=' || coalesce(version, '') from dag_bundle "
+             "where name like 'team-%' order by name")
         return StreamWatcher([
             "kubectl", "-n", "airflow", "exec", "postgres-0", "--", "sh", "-c",
             f'while :; do psql -U airflow -d airflow -Atc "{q}"; sleep {T1_POLL_S}; done',
@@ -323,6 +336,8 @@ def detect_mode() -> str:
         return "gitsync"
     if dags.get("persistence", {}).get("enabled"):
         return "local"
+    if len(vals.get("dagProcessor", {}).get("dagBundleConfigList") or []) > 1:
+        return TEN_REPO_MODE
     return "gitdagbundle"
 
 
@@ -415,6 +430,11 @@ def open_run(args, af: Airflow, test: str) -> tuple[Path, dict, str]:
     size = json.loads((DAG_REPO / "MANIFEST.json").read_text())["count"]
     env = environment(af, size)
     env["mode"], env["test"], env["official"] = mode, test, bool(args.official)
+    if mode == TEN_REPO_MODE:
+        if test != "teams":
+            raise SystemExit(f"mode {TEN_REPO_MODE} is only for test 4 (teams)")
+        env["dags"]["team_repo_heads"] = {
+            d.name: DagRepo(d).head() for d in sorted((WORK / "team-repos").glob("team-*"))}
     if args.official:
         problems = check_official(env)
         if problems:
@@ -727,6 +747,7 @@ def test_broken_dags(args, af: Airflow) -> None:
 
 
 TEAM_CLONES = WORK / "team-clones"
+TEAM_CLONES_10REPO = WORK / "team-clones-10repo"
 
 
 def team_target(team: str) -> tuple[str, str]:
@@ -745,14 +766,17 @@ def test_teams(args, af: Airflow) -> None:
     first time the DAG source has a commit that contains the team's commit,
     T2 = the API shows the team's marker."""
     base, env, run_id = open_run(args, af, "teams")
+    ten_repo = env["mode"] == TEN_REPO_MODE
     remote = sh(["git", "-C", str(DAG_REPO), "remote", "get-url", "origin"])
     teams = [f"team-{n:02d}" for n in range(1, 11)]
     clones = {}
     for t in teams:
-        d = TEAM_CLONES / t
+        # Variant: each team clones and pushes its own repository, lab/team-NN-dags.
+        d = (TEAM_CLONES_10REPO if ten_repo else TEAM_CLONES) / t
         if not (d / ".git").exists():
             d.parent.mkdir(parents=True, exist_ok=True)
-            sh(["git", "clone", "-q", remote, str(d)])
+            sh(["git", "clone", "-q",
+                remote.replace("/airflow-dags.git", f"/{t}-dags.git") if ten_repo else remote, str(d)])
             sh(["git", "-C", str(d), "config", "user.name", t])
             sh(["git", "-C", str(d), "config", "user.email", f"{t}@example.invalid"])
         clones[t] = DagRepo(d)
@@ -803,17 +827,24 @@ def test_teams(args, af: Airflow) -> None:
             for th in threads:
                 th.join()
 
-            # Commits on main, newest first: a commit "contains" every older one.
-            sync = clones[teams[0]]
-            sync.git("fetch", "-q", "origin")
-            history = sync.git("rev-list", "origin/main").splitlines()
+            if not ten_repo:
+                # Commits on main, newest first: a commit "contains" every older one.
+                sync = clones[teams[0]]
+                sync.git("fetch", "-q", "origin")
+                history = sync.git("rev-list", "origin/main").splitlines()
             boxes = {t: in_background(wait_marker, af, r["dag_id"], r["marker"], r["t0"] + TIMEOUT_S)
                      for t, r in res.items() if r["ok"]}
             t1s = {}
-            for t, r in res.items():
-                if r["ok"] and r["commit"] in history:
-                    k = history.index(r["commit"])
-                    t1s[t] = watcher.first_seen_after(history[:k + 1], r["t0"] + TIMEOUT_S)
+            if ten_repo:
+                # Each team's bundle row must show that team's own commit.
+                for t, r in res.items():
+                    if r["ok"]:
+                        t1s[t] = watcher.first_seen_after([f"{t}={r['commit']}"], r["t0"] + TIMEOUT_S)
+            else:
+                for t, r in res.items():
+                    if r["ok"] and r["commit"] in history:
+                        k = history.index(r["commit"])
+                        t1s[t] = watcher.first_seen_after(history[:k + 1], r["t0"] + TIMEOUT_S)
             for b in boxes.values():
                 b["thread"].join()
             errs = len(import_errors(af))

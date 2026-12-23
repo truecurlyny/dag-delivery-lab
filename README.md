@@ -55,6 +55,7 @@ generator/publish.sh --count 1000              # change the number of DAGs
 tests/measure.py deploy-rollback --runs 10     # tests 1 and 2
 tests/measure.py broken-dags                   # test 3
 tests/measure.py teams --runs 10               # test 4
+                                               # (10-repo variant: up.sh --mode gitdagbundle-10repo)
 tests/measure.py code-change --runs 3          # test 5
 tests/measure.py full-parse --runs 10          # test 6
 tests/measure.py migrate --runs 3              # test 7 (starts in gitsync)

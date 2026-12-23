@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the whole lab on this computer with one command.
 #
-#   platform/up.sh [--mode gitsync] [--count 100]
+#   platform/up.sh [--mode gitsync|gitdagbundle|gitdagbundle-10repo|local] [--count 100]
 #
 # Steps: check the Colima VM -> kind cluster -> Gitea (local Git server) ->
 # generate DAGs and push them -> Postgres -> Airflow (Helm) in the chosen mode.
@@ -86,7 +86,10 @@ until curl -fsS "http://127.0.0.1:$GITEA_HOST_PORT/api/healthz" >/dev/null; do s
 
 # ---- 4. DAG repository -----------------------------------------------------
 log "Generating $COUNT DAGs and pushing them"
-"$ROOT/generator/publish.sh" --count "$COUNT"
+PUBLISH_ARGS=(--count "$COUNT")
+# Test 4 variant: one repository per team as well as the shared one.
+[[ "$MODE" == gitdagbundle-10repo ]] && PUBLISH_ARGS+=(--split-teams)
+"$ROOT/generator/publish.sh" "${PUBLISH_ARGS[@]}"
 
 # ---- 5. Postgres -----------------------------------------------------------
 log "Postgres"
