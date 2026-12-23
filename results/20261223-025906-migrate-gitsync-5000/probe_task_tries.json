@@ -1,0 +1,141 @@
+{
+  "note": "Collected after the run from the Airflow API (taskInstances/{task}/tries). measure.py migrate records only the final state of each probe task; this file adds every try, so a task stopped by the switch and retried is visible.",
+  "collected_at": "2026-12-23T08:48:59+00:00",
+  "migrate_run_id": "20261223-025906-migrate-gitsync-5000",
+  "lab_commit": "b1d6df98bf04a881f6d57fea2c0972de57ce48e2",
+  "size": 5000,
+  "tries": [
+    {
+      "iteration": "1",
+      "dag_run_id": "manual__2026-12-23T07:59:06.986128+00:00",
+      "task_id": "step_1",
+      "try_number": 1,
+      "state": "failed",
+      "start_date": "2026-12-23T07:59:07.487185Z",
+      "end_date": "2026-12-23T08:04:29.611640Z",
+      "duration_s": 322.124455,
+      "hostname": "airflow-scheduler-0.airflow-scheduler.airflow.svc.cluster.local"
+    },
+    {
+      "iteration": "1",
+      "dag_run_id": "manual__2026-12-23T07:59:06.986128+00:00",
+      "task_id": "step_1",
+      "try_number": 2,
+      "state": "success",
+      "start_date": "2026-12-23T08:04:29.714163Z",
+      "end_date": "2026-12-23T08:06:31.345249Z",
+      "duration_s": 121.631086,
+      "hostname": "airflow-scheduler-0.airflow-scheduler.airflow.svc.cluster.local"
+    },
+    {
+      "iteration": "1",
+      "dag_run_id": "manual__2026-12-23T07:59:06.986128+00:00",
+      "task_id": "step_2",
+      "try_number": 1,
+      "state": "success",
+      "start_date": "2026-12-23T08:06:31.423906Z",
+      "end_date": "2026-12-23T08:08:31.572232Z",
+      "duration_s": 120.148326,
+      "hostname": "airflow-scheduler-0.airflow-scheduler.airflow.svc.cluster.local"
+    },
+    {
+      "iteration": "1",
+      "dag_run_id": "manual__2026-12-23T07:59:06.986128+00:00",
+      "task_id": "step_3",
+      "try_number": 1,
+      "state": "success",
+      "start_date": "2026-12-23T08:08:32.613340Z",
+      "end_date": "2026-12-23T08:10:32.716884Z",
+      "duration_s": 120.103544,
+      "hostname": "airflow-scheduler-0.airflow-scheduler.airflow.svc.cluster.local"
+    },
+    {
+      "iteration": "2",
+      "dag_run_id": "manual__2026-12-23T08:13:11.176095+00:00",
+      "task_id": "step_1",
+      "try_number": 1,
+      "state": "failed",
+      "start_date": "2026-12-23T08:13:12.271734Z",
+      "end_date": "2026-12-23T08:13:33.553151Z",
+      "duration_s": 21.281417,
+      "hostname": "airflow-scheduler-0.airflow-scheduler.airflow.svc.cluster.local"
+    },
+    {
+      "iteration": "2",
+      "dag_run_id": "manual__2026-12-23T08:13:11.176095+00:00",
+      "task_id": "step_1",
+      "try_number": 2,
+      "state": "failed",
+      "start_date": "2026-12-23T08:13:12.271734Z",
+      "end_date": "2026-12-23T08:13:34.663979Z",
+      "duration_s": 22.392245,
+      "hostname": "airflow-scheduler-0.airflow-scheduler.airflow.svc.cluster.local"
+    },
+    {
+      "iteration": "2",
+      "dag_run_id": "manual__2026-12-23T08:13:11.176095+00:00",
+      "task_id": "step_2",
+      "try_number": 0,
+      "state": "upstream_failed",
+      "start_date": "2026-12-23T08:13:35.678703Z",
+      "end_date": "2026-12-23T08:13:35.678703Z",
+      "duration_s": 0.0,
+      "hostname": ""
+    },
+    {
+      "iteration": "2",
+      "dag_run_id": "manual__2026-12-23T08:13:11.176095+00:00",
+      "task_id": "step_3",
+      "try_number": 0,
+      "state": "upstream_failed",
+      "start_date": "2026-12-23T08:13:36.702888Z",
+      "end_date": "2026-12-23T08:13:36.702888Z",
+      "duration_s": 0.0,
+      "hostname": ""
+    },
+    {
+      "iteration": "3",
+      "dag_run_id": "manual__2026-12-23T08:30:50.112641+00:00",
+      "task_id": "step_1",
+      "try_number": 1,
+      "state": "failed",
+      "start_date": "2026-12-23T08:30:50.885713Z",
+      "end_date": "2026-12-23T08:36:12.457632Z",
+      "duration_s": 321.571919,
+      "hostname": "airflow-scheduler-0.airflow-scheduler.airflow.svc.cluster.local"
+    },
+    {
+      "iteration": "3",
+      "dag_run_id": "manual__2026-12-23T08:30:50.112641+00:00",
+      "task_id": "step_1",
+      "try_number": 2,
+      "state": "success",
+      "start_date": "2026-12-23T08:36:41.034398Z",
+      "end_date": "2026-12-23T08:38:42.643447Z",
+      "duration_s": 121.609049,
+      "hostname": "airflow-scheduler-0.airflow-scheduler.airflow.svc.cluster.local"
+    },
+    {
+      "iteration": "3",
+      "dag_run_id": "manual__2026-12-23T08:30:50.112641+00:00",
+      "task_id": "step_2",
+      "try_number": 1,
+      "state": "success",
+      "start_date": "2026-12-23T08:39:58.965106Z",
+      "end_date": "2026-12-23T08:41:59.167693Z",
+      "duration_s": 120.202587,
+      "hostname": "airflow-scheduler-0.airflow-scheduler.airflow.svc.cluster.local"
+    },
+    {
+      "iteration": "3",
+      "dag_run_id": "manual__2026-12-23T08:30:50.112641+00:00",
+      "task_id": "step_3",
+      "try_number": 1,
+      "state": "success",
+      "start_date": "2026-12-23T08:43:18.465571Z",
+      "end_date": "2026-12-23T08:45:18.589127Z",
+      "duration_s": 120.123556,
+      "hostname": "airflow-scheduler-0.airflow-scheduler.airflow.svc.cluster.local"
+    }
+  ]
+}
