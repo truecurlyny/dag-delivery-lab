@@ -1,0 +1,4 @@
+run_id,mode,size,test,iteration,helm_s,all_visible_s,api_unavailable_s,import_errors_after,probe_run_state,probe_task_states,dag_runs_before,dag_runs_after,reset_s,steps,status
+20261222-233224-migrate-gitsync-1000,gitsync->gitdagbundle,1000,7-migrate,1,22.5,34.2,1,0,success,step_1=success step_2=success step_3=success,4,4,36.9,helm upgrade: values/mode-gitsync.yaml -> values/mode-gitdagbundle.yaml (no other change needed),ok
+20261222-233224-migrate-gitsync-1000,gitsync->gitdagbundle,1000,7-migrate,2,22.5,34.2,1,0,success,step_1=success step_2=success step_3=success,5,5,101.8,helm upgrade: values/mode-gitsync.yaml -> values/mode-gitdagbundle.yaml (no other change needed),ok
+20261222-233224-migrate-gitsync-1000,gitsync->gitdagbundle,1000,7-migrate,3,23.0,37.1,0,0,success,step_1=success step_2=success step_3=success,6,6,39.3,helm upgrade: values/mode-gitsync.yaml -> values/mode-gitdagbundle.yaml (no other change needed),ok
