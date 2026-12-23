@@ -1,0 +1,11 @@
+run_id,mode,size,test,iteration,marker,copy_s,t2_visible_s,parse_s,status
+20261223-141557-baseline-local-1000,local,1000,B-baseline,1,20261223-141557-baseline-local-1000-1,0.168,0.685,0.517,ok
+20261223-141557-baseline-local-1000,local,1000,B-baseline,2,20261223-141557-baseline-local-1000-2,0.185,0.483,0.298,ok
+20261223-141557-baseline-local-1000,local,1000,B-baseline,3,20261223-141557-baseline-local-1000-3,0.073,0.338,0.265,ok
+20261223-141557-baseline-local-1000,local,1000,B-baseline,4,20261223-141557-baseline-local-1000-4,0.092,0.367,0.275,ok
+20261223-141557-baseline-local-1000,local,1000,B-baseline,5,20261223-141557-baseline-local-1000-5,0.061,0.322,0.261,ok
+20261223-141557-baseline-local-1000,local,1000,B-baseline,6,20261223-141557-baseline-local-1000-6,0.065,0.330,0.265,ok
+20261223-141557-baseline-local-1000,local,1000,B-baseline,7,20261223-141557-baseline-local-1000-7,0.167,1.231,1.064,ok
+20261223-141557-baseline-local-1000,local,1000,B-baseline,8,20261223-141557-baseline-local-1000-8,0.068,0.333,0.265,ok
+20261223-141557-baseline-local-1000,local,1000,B-baseline,9,20261223-141557-baseline-local-1000-9,0.151,0.683,0.533,ok
+20261223-141557-baseline-local-1000,local,1000,B-baseline,10,20261223-141557-baseline-local-1000-10,0.165,0.434,0.269,ok
