@@ -1,0 +1,11 @@
+run_id,mode,size,test,iteration,dags_parsed,parse_from_pod_s,parse_from_container_s,wall_s,cpu_s,mem_peak_mb,status
+20261223-104344-full-parse-gitdagbundle-5000,gitdagbundle,5000,6-full-parse,1,5001,141.858,137.858,142.090,227.92,489.9,ok
+20261223-104344-full-parse-gitdagbundle-5000,gitdagbundle,5000,6-full-parse,2,5001,145.958,141.958,146.092,234.04,489.1,ok
+20261223-104344-full-parse-gitdagbundle-5000,gitdagbundle,5000,6-full-parse,3,5001,159.546,155.546,159.649,256.78,486.8,ok
+20261223-104344-full-parse-gitdagbundle-5000,gitdagbundle,5000,6-full-parse,4,5001,156.132,151.132,156.591,250.74,488.3,ok
+20261223-104344-full-parse-gitdagbundle-5000,gitdagbundle,5000,6-full-parse,5,5001,162.113,157.113,161.973,260.32,484.0,ok
+20261223-104344-full-parse-gitdagbundle-5000,gitdagbundle,5000,6-full-parse,6,5001,161.757,156.757,161.605,259.68,494.6,ok
+20261223-104344-full-parse-gitdagbundle-5000,gitdagbundle,5000,6-full-parse,7,5001,160.315,156.315,160.548,258.11,488.1,ok
+20261223-104344-full-parse-gitdagbundle-5000,gitdagbundle,5000,6-full-parse,8,5001,159.903,154.903,159.603,257.54,483.8,ok
+20261223-104344-full-parse-gitdagbundle-5000,gitdagbundle,5000,6-full-parse,9,5001,160.842,155.842,160.942,258.85,503.9,ok
+20261223-104344-full-parse-gitdagbundle-5000,gitdagbundle,5000,6-full-parse,10,5001,159.824,155.824,160.008,258.73,488.3,ok
