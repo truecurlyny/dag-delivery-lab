@@ -4,7 +4,7 @@
     tests/measure.py deploy-rollback --runs 10      # tests 1 and 2
     tests/measure.py full-parse --runs 10           # test 6
     tests/measure.py code-change --runs 3           # test 5
-    tests/measure.py broken-dags [--push-all]       # test 3
+    tests/measure.py broken-dags [--ci-only]        # test 3
     tests/measure.py teams --runs 10                # test 4
     tests/measure.py migrate --runs 3               # test 7 (starts in gitsync)
     tests/measure.py baseline --runs 10             # baseline B (mode local)
@@ -599,13 +599,22 @@ def run_ci(repo_dir: Path) -> dict:
     return json.loads(out.read_text())
 
 
+def _quiet(fn):
+    """Call fn; treat API errors (for example during a restart) as 'not yet'."""
+    try:
+        return fn()
+    except Exception:
+        return None
+
+
 def import_errors(af: Airflow) -> list[dict]:
     return af.get("/api/v2/importErrors?limit=100")["import_errors"]
 
 
 def test_broken_dags(args, af: Airflow) -> None:
-    """Test 3: for each break type, run CI; push only what CI did not stop
-    (or every break with --push-all), and record the effect on Airflow."""
+    """Test 3: for each break type, run CI, then push the break past CI and
+    record its effect on Airflow and the time to recover after it is removed.
+    With --ci-only, push only what CI did not stop."""
     sys.path.insert(0, str(Path(__file__).parent))
     from breaks import BREAKS, break_file, render
 
@@ -615,9 +624,11 @@ def test_broken_dags(args, af: Airflow) -> None:
     dup_rel = sorted(f for f in files if f.startswith("teams/team-02/dags/team_02__simple__"))[0]
     dup_id = Path(dup_rel).stem
     fields = ["run_id", "mode", "size", "test", "break", "ci_stopped", "ci_messages", "pushed",
-              "airflow_import_error", "dags_before", "dags_after", "duplicate_dag_file_after",
-              "seconds_until_effect", "status"]
+              "airflow_import_error", "other_import_errors", "dags_before", "dags_after",
+              "duplicate_dag_file_after", "seconds_until_effect", "fix_delivered_s", "recovery_s", "status"]
     out = base / "broken_dags.csv"
+    watcher = make_watcher(env["mode"])
+    watcher.start()
     with out.open("w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=fields)
         w.writeheader()
@@ -631,10 +642,11 @@ def test_broken_dags(args, af: Airflow) -> None:
             row = {"run_id": run_id, "mode": env["mode"], "size": env["dags"]["size"], "test": "3-broken-dags",
                    "break": name, "ci_stopped": stopped, "ci_messages": " | ".join(msgs), "pushed": False,
                    "status": "ok"}
-            if stopped and not args.push_all:
+            if stopped and args.ci_only:
                 path.unlink()
             else:
                 before = len(af.all_dags())
+                errs_before = {e.get("filename", "") for e in import_errors(af)}
                 repo.git("add", rel)
                 commit = repo.commit(f"lab: break {name}")
                 t0 = repo.push()
@@ -647,7 +659,10 @@ def test_broken_dags(args, af: Airflow) -> None:
                         return ("import_error", errs[0])
                     try:
                         d = af.get(f"/api/v2/dags/{dup_id if name.startswith('3-') else break_id}")
-                        if not name.startswith("3-") or d.get("fileloc", "").endswith(Path(rel).name):
+                        # Only a parse after the push counts: an old record of the same
+                        # dag_id from an earlier run must not look like an instant effect.
+                        if (d.get("fileloc", "").endswith(Path(rel).name) and not d.get("is_stale")
+                                and (parse_ts(d.get("last_parsed_time")) or 0) >= t0 - 2):
                             return ("dag_loaded", d)
                     except RuntimeError:
                         pass
@@ -666,18 +681,48 @@ def test_broken_dags(args, af: Airflow) -> None:
                     row["airflow_import_error"] = "no effect seen in 180 s"
                 time.sleep(35)  # one more parse cycle, then count
                 row["dags_before"], row["dags_after"] = before, len(af.all_dags())
+                row["other_import_errors"] = len([e for e in import_errors(af)
+                                                  if not e.get("filename", "").endswith(Path(rel).name)
+                                                  and e.get("filename", "") not in errs_before])
                 if name.startswith("3-"):
                     row["duplicate_dag_file_after"] = af.get(f"/api/v2/dags/{dup_id}").get("fileloc", "")
-                # Undo the break and wait until Airflow is clean again.
+                # Undo the break; recovery = no import error for the file, the duplicate id
+                # points back to its own file, and a DAG that loaded from the break is gone.
                 repo.git("rm", "-q", rel)
-                repo.commit(f"lab: remove break {name}")
-                repo.push()
-                wait_until(lambda: not any(e.get("filename", "").endswith(Path(rel).name) for e in import_errors(af)),
-                           time.time() + 180, 3)
+                fix = repo.commit(f"lab: remove break {name}")
+                r0 = repo.push()
+                fix_box = in_background(watcher.wait_for, fix, r0 + 300)
+
+                def recovered():
+                    if any(e.get("filename", "").endswith(Path(rel).name) for e in import_errors(af)):
+                        return False
+                    if name.startswith("3-"):
+                        # Both files define the id while the break is there, so its file
+                        # switches between them on each parse. Recovered only once the
+                        # removal reached the DAG source and the id was parsed from its own
+                        # file after that.
+                        t_fix = watcher.seen.get(fix)
+                        if t_fix is None:
+                            return False
+                        d = af.get(f"/api/v2/dags/{dup_id}")
+                        return (not d.get("fileloc", "").endswith(Path(rel).name)
+                                and (parse_ts(d.get("last_parsed_time")) or 0) >= t_fix)
+                    return not any(d.get("dag_id") == break_id and not d.get("is_stale") for d in af.all_dags())
+
+                ok = wait_until(lambda: _quiet(recovered), r0 + 300, 2)
+                row["recovery_s"] = f"{time.time() - r0:.1f}" if ok else ""
+                fix_box["thread"].join()
+                t_fix = fix_box.get("value")
+                row["fix_delivered_s"] = f"{t_fix - r0:.1f}" if t_fix else ""
+                if not ok:
+                    row["status"] = "not recovered in 300 s"
             w.writerow(row)
             fh.flush()
             print(f"  {name:26s} ci_stopped={str(stopped):5s} pushed={str(row['pushed']):5s} "
+                  f"effect={row.get('seconds_until_effect') or '-'}s other_errors={row.get('other_import_errors', '-')} "
+                  f"fix_delivered={row.get('fix_delivered_s') or '-'}s recovery={row.get('recovery_s') or '-'}s "
                   f"airflow={row.get('airflow_import_error') or '-'}")
+    watcher.stop()
     print(f"wrote {out.relative_to(ROOT)}")
 
 
@@ -1061,8 +1106,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Run the lab's timed tests.")
     ap.add_argument("test", choices=["deploy-rollback", "full-parse", "code-change", "broken-dags", "teams",
                                        "baseline", "migrate", "env"])
-    ap.add_argument("--push-all", action="store_true",
-                    help="test 3: also push breaks that CI stopped, to see their effect on Airflow")
+    ap.add_argument("--ci-only", action="store_true",
+                    help="test 3: push only the breaks CI did not stop (default: push every break past CI)")
     ap.add_argument("--runs", type=int, default=10)
     ap.add_argument("--pause", type=float, default=5.0, help="minimum seconds between iterations")
     ap.add_argument("--jitter", type=float, default=30.0, help="extra random wait 0..N s (match the refresh interval)")

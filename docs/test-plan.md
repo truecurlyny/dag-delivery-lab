@@ -103,8 +103,27 @@ Each break is pushed as one changed file, through the CI checks first:
 6. Exception raised at import time
 7. A cycle between tasks
 
-For each break: did CI stop it? If it reached Airflow, what happened: an
-import error only for that file, or an effect on other DAGs?
+Each break goes through two steps, one break at a time:
+
+1. CI: run the checks in `team-template/ci/check_dags.py` on the repository
+   with the break. Recorded: did CI stop it, and with which message.
+2. Past CI: push the break anyway, as if CI were skipped or missed it. CI
+   behaves the same in both modes, so this step is where GitSync and
+   GitDagBundle can differ. Recorded: what Airflow shows (an import error for
+   that file, or the DAG loaded), seconds from push until Airflow shows it,
+   new import errors in other files, the DAG count before and after, and for
+   the duplicate `dag_id` which file Airflow uses. Then the break is removed
+   with a new push. Recorded: when the removal reached the DAG source (T1 of
+   that commit), and the recovery time from that push until the import error
+   is gone and a DAG loaded from the break is gone. For the duplicate
+   `dag_id`, Airflow switches between the two files on each parse while both
+   exist, so it counts as recovered only when the id was parsed from its own
+   file after the removal reached the DAG source. Any DAG counts as loaded
+   only when it was parsed after the push, so an old record of the same id
+   does not count.
+
+`measure.py broken-dags` runs both steps; `--ci-only` skips step 2 (used only
+for checking the CI rules).
 
 ### Test 4: 10 teams at the same time
 
