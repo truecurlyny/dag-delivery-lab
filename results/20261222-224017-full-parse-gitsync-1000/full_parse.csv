@@ -1,0 +1,11 @@
+run_id,mode,size,test,iteration,dags_parsed,parse_from_pod_s,parse_from_container_s,wall_s,cpu_s,mem_peak_mb,status
+20261222-224017-full-parse-gitsync-1000,gitsync,1000,6-full-parse,1,1001,32.982,27.982,33.072,44.10,318.2,ok
+20261222-224017-full-parse-gitsync-1000,gitsync,1000,6-full-parse,2,1001,32.326,27.326,32.812,43.10,312.5,ok
+20261222-224017-full-parse-gitsync-1000,gitsync,1000,6-full-parse,3,1001,35.369,30.369,35.041,46.36,313.8,ok
+20261222-224017-full-parse-gitsync-1000,gitsync,1000,6-full-parse,4,1001,38.578,33.578,38.615,51.67,317.8,ok
+20261222-224017-full-parse-gitsync-1000,gitsync,1000,6-full-parse,5,1001,32.665,27.665,33.795,42.98,302.7,ok
+20261222-224017-full-parse-gitsync-1000,gitsync,1000,6-full-parse,6,1001,32.166,26.166,31.525,42.21,316.9,ok
+20261222-224017-full-parse-gitsync-1000,gitsync,1000,6-full-parse,7,1001,31.207,26.207,31.087,42.24,319.9,ok
+20261222-224017-full-parse-gitsync-1000,gitsync,1000,6-full-parse,8,1001,31.159,26.159,31.023,42.13,317.3,ok
+20261222-224017-full-parse-gitsync-1000,gitsync,1000,6-full-parse,9,1001,31.308,26.308,31.125,42.20,318.6,ok
+20261222-224017-full-parse-gitsync-1000,gitsync,1000,6-full-parse,10,1001,31.206,26.206,31.032,42.02,316.6,ok
