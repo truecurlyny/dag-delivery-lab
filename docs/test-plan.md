@@ -1,6 +1,6 @@
 # Test plan
 
-Version: 0.2 (DRAFT, not yet frozen)
+Version: 1.0 (frozen with the tag `plan-v1`)
 
 This plan is frozen with a git tag (`plan-v1`) before the first measured run.
 After the tag, any change is a new version with the reason written below, and
@@ -207,6 +207,13 @@ claim.
 
 ## Change log
 
+- 1.0: Frozen for the official runs (tag `plan-v1`). Changes since 0.2:
+  concrete T1 for GitDagBundle (the bundle version in the `dag_bundle`
+  table). T1 and T2 polled together from T0, T2 every 0.25 s; a near-zero or
+  negative T2 − T1 is reported as "below resolution". Test 3 pushes every
+  break past CI and records the effect on other DAGs, fix delivery and
+  recovery time (`--ci-only` keeps the CI check alone). Test 5 probe steps
+  last 120 s, so the change can arrive before step 2 starts.
 - 0.2: Fixed values for the shared settings (30 s refresh and parse intervals,
   2 parsing processes, local Git server, one shared repository). Concrete T1
   for GitSync; all timer points on the Mac clock. Random wait between
