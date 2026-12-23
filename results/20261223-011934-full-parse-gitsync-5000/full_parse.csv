@@ -1,0 +1,11 @@
+run_id,mode,size,test,iteration,dags_parsed,parse_from_pod_s,parse_from_container_s,wall_s,cpu_s,mem_peak_mb,status
+20261223-011934-full-parse-gitsync-5000,gitsync,5000,6-full-parse,1,5001,159.391,153.391,159.708,254.36,419.7,ok
+20261223-011934-full-parse-gitsync-5000,gitsync,5000,6-full-parse,2,5001,158.675,152.675,158.231,253.18,414.7,ok
+20261223-011934-full-parse-gitsync-5000,gitsync,5000,6-full-parse,3,5001,156.393,151.393,156.727,250.09,415.5,ok
+20261223-011934-full-parse-gitsync-5000,gitsync,5000,6-full-parse,4,5001,156.934,150.934,156.548,248.41,414.9,ok
+20261223-011934-full-parse-gitsync-5000,gitsync,5000,6-full-parse,5,5001,157.033,151.033,157.097,250.16,414.1,ok
+20261223-011934-full-parse-gitsync-5000,gitsync,5000,6-full-parse,6,5001,156.335,150.335,156.361,248.29,418.6,ok
+20261223-011934-full-parse-gitsync-5000,gitsync,5000,6-full-parse,7,5001,158.198,152.198,157.810,250.36,416.7,ok
+20261223-011934-full-parse-gitsync-5000,gitsync,5000,6-full-parse,8,5001,156.572,150.572,156.372,249.15,423.3,ok
+20261223-011934-full-parse-gitsync-5000,gitsync,5000,6-full-parse,9,5001,154.694,149.694,154.995,247.23,411.1,ok
+20261223-011934-full-parse-gitsync-5000,gitsync,5000,6-full-parse,10,5001,166.077,161.077,166.412,261.29,410.0,ok
