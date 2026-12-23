@@ -1,0 +1,4 @@
+run_id,mode,size,test,iteration,helm_s,all_visible_s,api_unavailable_s,import_errors_after,probe_run_state,probe_task_states,dag_runs_before,dag_runs_after,reset_s,steps,status
+20261223-025906-migrate-gitsync-5000,gitsync->gitdagbundle,5000,7-migrate,1,23.7,266.8,0,0,success,step_1=success step_2=success step_3=success,4,4,154.4,helm upgrade: values/mode-gitsync.yaml -> values/mode-gitdagbundle.yaml (no other change needed),ok
+20261223-025906-migrate-gitsync-5000,gitsync->gitdagbundle,5000,7-migrate,2,23.1,,0,0,failed,step_1=failed step_2=upstream_failed step_3=upstream_failed,5,5,155.8,helm upgrade: values/mode-gitsync.yaml -> values/mode-gitdagbundle.yaml (no other change needed),incomplete
+20261223-025906-migrate-gitsync-5000,gitsync->gitdagbundle,5000,7-migrate,3,23.2,,1,0,success,step_1=success step_2=success step_3=success,6,6,150.0,helm upgrade: values/mode-gitsync.yaml -> values/mode-gitdagbundle.yaml (no other change needed),incomplete
