@@ -1,0 +1,192 @@
+{
+  "recorded_at": "2026-12-24T19:38:15.937+00:00",
+  "host": {
+    "model": "Mac17,2",
+    "cpu": "Apple M5",
+    "cores": "10",
+    "perf_levels": "4\n6",
+    "memory_bytes": "34359738368",
+    "macos": "27.3.1",
+    "load_avg": "{ 3.54 3.63 3.62 }",
+    "power": {
+      "source": "AC",
+      "pmset_batt": "Now drawing from 'AC Power'\n -InternalBattery-0 (id=36175971)\t100%; charged; 0:00 remaining present: true",
+      "low_power_mode": "0"
+    }
+  },
+  "colima": "{\"name\":\"default\",\"status\":\"Stopped\",\"arch\":\"aarch64\",\"cpus\":4,\"memory\":6442450944,\"disk\":32212254720,\"runtime\":\"docker\"}\n{\"name\":\"airflow-lab\",\"status\":\"Running\",\"arch\":\"aarch64\",\"cpus\":8,\"memory\":21474836480,\"disk\":107374182400,\"runtime\":\"docker\"}",
+  "docker_server": "29.5.2",
+  "kind": "kind v0.33.0 go1.27.1 darwin/arm64",
+  "kubectl_server": "{\n  \"clientVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"38\",\n    \"gitVersion\": \"v1.38.0\",\n    \"gitCommit\": \"bc998a1c03da86cbfa27d4904077a94ac827033f\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2026-12-16T13:24:43Z\",\n    \"goVersion\": \"go1.27.5\",\n    \"compiler\": \"gc\",\n    \"platform\": \"darwin/arm64\"\n  },\n  \"kustomizeVersion\": \"v5.8.3\",\n  \"serverVersion\": {\n    \"major\": \"1\",\n    \"minor\": \"37\",\n    \"emulationMajor\": \"1\",\n    \"emulationMinor\": \"37\",\n    \"minCompatibilityMajor\": \"1\",\n    \"minCompatibilityMinor\": \"36\",\n    \"gitVersion\": \"v1.37.0\",\n    \"gitCommit\": \"f54c212e3a2f75d674b717a9b29052b20b60aefc\",\n    \"gitTreeState\": \"clean\",\n    \"buildDate\": \"2026-08-26T10:44:25Z\",\n    \"goVersion\": \"go1.26.6\",\n    \"compiler\": \"gc\",\n    \"platform\": \"linux/arm64\"\n  }\n}",
+  "helm": "v4.3.3+gcd79a89",
+  "versions_env": {
+    "KIND_CLUSTER_NAME": "airflow-lab",
+    "KIND_NODE_IMAGE": "kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5",
+    "AIRFLOW_CHART_VERSION": "1.22.0",
+    "AIRFLOW_IMAGE": "apache/airflow:3.4.1",
+    "GIT_SYNC_IMAGE": "registry.k8s.io/git-sync/git-sync:v4.4.2",
+    "POSTGRES_IMAGE": "postgres:17.12",
+    "GITEA_IMAGE": "gitea/gitea:28.5.0",
+    "COLIMA_PROFILE": "airflow-lab",
+    "COLIMA_CPU": "8",
+    "COLIMA_MEMORY_GB": "20",
+    "COLIMA_DISK_GB": "100",
+    "GITEA_HOST_PORT": "3300",
+    "AIRFLOW_HOST_PORT": "8080"
+  },
+  "helm_values": {
+    "airflowVersion": "3.4.1",
+    "apiServer": {
+      "resources": {
+        "limits": {
+          "cpu": "2",
+          "memory": "2Gi"
+        },
+        "requests": {
+          "cpu": "500m",
+          "memory": "1Gi"
+        }
+      },
+      "service": {
+        "ports": [
+          {
+            "name": "api-server",
+            "nodePort": 30808,
+            "port": 8080
+          }
+        ],
+        "type": "NodePort"
+      }
+    },
+    "config": {
+      "api": {
+        "expose_config": "True"
+      },
+      "core": {
+        "dagbag_import_timeout": "30",
+        "load_examples": "False"
+      },
+      "dag_processor": {
+        "bundle_refresh_check_interval": "5",
+        "dag_file_processor_timeout": "50",
+        "file_parsing_sort_mode": "modified_time",
+        "min_file_process_interval": "30",
+        "parsing_processes": "2",
+        "print_stats_interval": "30",
+        "refresh_interval": "30"
+      }
+    },
+    "createUserJob": {
+      "applyCustomEnv": false,
+      "defaultUser": {
+        "password": "9dae58e578eee309543af1d7",
+        "username": "admin"
+      },
+      "useHelmHooks": false
+    },
+    "dagProcessor": {
+      "dagBundleConfigList": [
+        {
+          "classpath": "airflow.providers.git.bundles.git.GitDagBundle",
+          "kwargs": {
+            "refresh_interval": 30,
+            "repo_url": "http://gitea.git.svc.cluster.local:3000/lab/airflow-dags.git",
+            "tracking_ref": "main"
+          },
+          "name": "lab-dags"
+        }
+      ],
+      "enabled": true,
+      "resources": {
+        "limits": {
+          "cpu": "2",
+          "memory": "4Gi"
+        },
+        "requests": {
+          "cpu": "1",
+          "memory": "2Gi"
+        }
+      }
+    },
+    "dags": {
+      "gitSync": {
+        "enabled": false
+      }
+    },
+    "data": {
+      "metadataSecretName": "airflow-metadata"
+    },
+    "executor": "LocalExecutor",
+    "images": {
+      "airflow": {
+        "pullPolicy": "IfNotPresent",
+        "repository": "apache/airflow",
+        "tag": "3.4.1"
+      }
+    },
+    "migrateDatabaseJob": {
+      "applyCustomEnv": false,
+      "useHelmHooks": false
+    },
+    "postgresql": {
+      "enabled": false
+    },
+    "redis": {
+      "enabled": false
+    },
+    "scheduler": {
+      "resources": {
+        "limits": {
+          "cpu": "2",
+          "memory": "3Gi"
+        },
+        "requests": {
+          "cpu": "500m",
+          "memory": "1Gi"
+        }
+      }
+    },
+    "statsd": {
+      "enabled": false
+    },
+    "triggerer": {
+      "enabled": false
+    }
+  },
+  "helm_chart": "[{\"name\":\"airflow\",\"namespace\":\"airflow\",\"revision\":\"1\",\"updated\":\"2026-12-24 14:35:13.455754 -0500 EST\",\"status\":\"deployed\",\"chart\":\"airflow-1.22.0\",\"app_version\":\"3.2.2\"}]",
+  "airflow_version": {
+    "version": "3.4.1",
+    "git_version": ".release:d598b0dce41b5718769a4162c76da183246ab84b"
+  },
+  "pods": "NAME                                     READY   STATUS      RESTARTS        AGE    IP            NODE                        NOMINATED NODE   READINESS GATES\nairflow-api-server-776585c9b5-jpxcl      1/1     Running     0               3m2s   10.244.0.9    airflow-lab-control-plane   <none>           <none>\nairflow-create-user-nn6cz                0/1     Completed   1 (2m57s ago)   3m2s   10.244.0.12   airflow-lab-control-plane   <none>           <none>\nairflow-dag-processor-5fb69f9946-mzqsr   2/2     Running     0               3m2s   10.244.0.10   airflow-lab-control-plane   <none>           <none>\nairflow-run-airflow-migrations-btr2w     0/1     Completed   0               3m2s   10.244.0.11   airflow-lab-control-plane   <none>           <none>\nairflow-scheduler-0                      2/2     Running     0               3m2s   10.244.0.14   airflow-lab-control-plane   <none>           <none>\npostgres-0                               1/1     Running     0               3m9s   10.244.0.8    airflow-lab-control-plane   <none>           <none>",
+  "lab_repo": {
+    "commit": "27b10c5221afcaa86c93c45644658e71cc1748b8",
+    "dirty": false,
+    "plan_version": "1.1 (frozen with the tag `plan-v1.1`)",
+    "plan_v1_tag": true
+  },
+  "dags": {
+    "size": 5000,
+    "generator_version": "2",
+    "seed": 20261221,
+    "counts": {
+      "heavy": 1001,
+      "simple": 3999
+    },
+    "dag_repo_head": "9a4f51cd3e60efbf8a9adb91062ad5f780c28085"
+  },
+  "timer": {
+    "t1_poll_s": 0.2,
+    "t2_poll_s": 0.25,
+    "timeout_s": 600
+  },
+  "folders": {
+    "lab_repo": "/Users/sergei/Projects/dag-delivery-lab",
+    "lab_repo_cloud_sync": null,
+    "work_dir": "/Users/sergei/.dag-delivery-lab",
+    "work_dir_cloud_sync": null
+  },
+  "mode": "gitdagbundle",
+  "test": "deploy-rollback",
+  "official": true
+}
