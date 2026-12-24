@@ -2,10 +2,14 @@
 # Anything that could change the timings lives here, so both modes get the
 # same settings. Only values/mode-*.yaml differ between the modes.
 
+# Plan 1.1: Airflow 3.4.1 (plan 1.0: 3.2.2). airflowVersion tells the chart which
+# version it deploys; keep it equal to the image tag.
+airflowVersion: "3.4.1"
+
 images:
   airflow:
     repository: apache/airflow
-    tag: "3.2.2"
+    tag: "3.4.1"
     pullPolicy: IfNotPresent
 
 executor: LocalExecutor

@@ -1,6 +1,6 @@
 # Test plan
 
-Version: 1.0 (frozen with the tag `plan-v1`)
+Version: 1.1 (frozen with the tag `plan-v1.1`)
 
 This plan is frozen with a git tag (`plan-v1`) before the first measured run.
 After the tag, any change is a new version with the reason written below, and
@@ -34,6 +34,7 @@ The measurement script refuses an official run unless the first three hold;
 the others are checked by hand and written in the run notes.
 
 - The `plan-v1` tag exists and the lab repository has no uncommitted changes.
+  (The script checks `plan-v1`; plan 1.1 is also tagged, `plan-v1.1`.)
 - The Mac is on the charger. Low Power Mode is off.
 - Same Colima VM for every run: profile `airflow-lab`, 8 CPU, 20 GB RAM.
 - Only Finder, the terminal and the editor are open.
@@ -207,6 +208,17 @@ claim.
 
 ## Change log
 
+- 1.1: Rerun on Airflow 3.4.1, the current release. Plan 1.0 used 3.2.2, the
+  default of Helm chart 1.22.0, which is still the newest chart. Only the
+  Airflow version changes: the image and the chart's `airflowVersion`
+  (`platform/versions.env`, `platform/values/base.yaml`). The Git provider and
+  the other packages are the ones in the 3.4.1 image. Every other setting, the
+  tests, the timer points and the scripts are unchanged. Scope: tests 1-2 and
+  5 in both modes and test 7, at 5,000 DAGs only, with the same number of runs
+  as in 1.0. Results go to `results/airflow-3.4.1/` and are reported in their
+  own section, not mixed with the 1.0 results. Reasons: 3.4.1 is the version
+  readers will install, and it fixes the bundle sync bug seen in test 7
+  (apache/airflow PR #76188).
 - 1.0: Frozen for the official runs (tag `plan-v1`). Changes since 0.2:
   concrete T1 for GitDagBundle (the bundle version in the `dag_bundle`
   table). T1 and T2 polled together from T0, T2 every 0.25 s; a near-zero or
