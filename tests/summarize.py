@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Print the summary tables of docs/results.md from the official runs.
 
-    tests/summarize.py            # markdown tables on stdout
+    tests/summarize.py                  # markdown tables on stdout (plan 1.0)
+    tests/summarize.py --airflow-3.4.1  # plan 1.1 reruns, results/airflow-3.4.1/
 
 Reads only results/<run-id>/ (official runs), never results/_dry-run/.
 Times are seconds. "median / slowest" follows the reporting rules in
@@ -9,6 +10,7 @@ docs/test-plan.md. Run it again after a new official run and compare.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import statistics
 from pathlib import Path
@@ -207,6 +209,20 @@ def migrate() -> str:
 
 
 def main() -> None:
+    global RESULTS, SIZES
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--airflow-3.4.1", dest="v341", action="store_true",
+                    help="plan 1.1 reruns: results/airflow-3.4.1/, 5,000 DAGs only")
+    if ap.parse_args().v341:
+        RESULTS, SIZES = RESULTS / "airflow-3.4.1", [5000]
+        parts = [
+            ("Tests 1 and 2: deploy and roll back one DAG (Airflow 3.4.1)", deploy_rollback()),
+            ("Test 5: code change during a run (Airflow 3.4.1)", code_change()),
+            ("Test 7: migration from GitSync to GitDagBundle (Airflow 3.4.1)", migrate()),
+        ]
+        for title, body in parts:
+            print(f"### {title}\n\n{body}\n")
+        return
     parts = [
         ("Tests 1 and 2: deploy and roll back one DAG", deploy_rollback()),
         ("Baseline B: copy the file by hand (no Git)", baseline()),

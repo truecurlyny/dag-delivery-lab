@@ -1,6 +1,8 @@
 # Results
 
 Plan version: 1.0 (tag `plan-v1`). Official runs: 22-23 December 2026.
+Plan 1.1 (tag `plan-v1.1`) reran four tests at 5,000 DAGs on Airflow 3.4.1
+on 24 December 2026 ([section](#rerun-on-airflow-341-plan-11)).
 
 This page summarizes every official run in [results/](../results/). The
 tables are printed by [tests/summarize.py](../tests/summarize.py) from the raw
@@ -36,13 +38,18 @@ except in one marked part of the section on the wait at 5,000 DAGs.
   values change. At 5,000 DAGs two of three runs did not finish, because of a
   bug in Airflow 3.2.2 that shows when a bundle is switched off and on again
   ([NOTE.md](../results/20261223-025906-migrate-gitsync-5000/NOTE.md)). The
-  bug is fixed in Airflow 3.4.1.
+  bug is fixed in Airflow 3.4.1, where all three runs finished.
+- **Airflow 3.4.1.** A rerun at 5,000 DAGs on Airflow 3.4.1 was faster in
+  both modes (GitSync 145 s, GitDagBundle 59 s), with the same behavior in
+  every test. GitDagBundle stays 2.2-2.5 times faster
+  ([section](#rerun-on-airflow-341-plan-11)).
 
 ## Setup
 
 - MacBook Pro, Apple M5 (10 cores), 32 GB, macOS 27.3, on AC power.
 - Colima VM with 8 CPU and 20 GB, kind (Kubernetes 1.37), Helm chart 1.22.0,
-  Airflow 3.2.2 with LocalExecutor, Postgres 17, Gitea inside the cluster.
+  Airflow 3.2.2 (the chart's default) with LocalExecutor, Postgres 17, Gitea
+  inside the cluster. Plan 1.1 used Airflow 3.4.1 with the same setup.
 - Same settings in both modes: 30 s Git refresh, DAG processor
   `refresh_interval` 30 s, `min_file_process_interval` 30 s,
   `parsing_processes` 2. Full list in each run's `environment.json`.
@@ -106,8 +113,9 @@ the current one is empty (Airflow 3.2.2, `airflow/dag_processing/manager.py`,
 `_run_parsing_loop`). When a bundle gets a new commit, the files still in the
 queue are re-sorted, but a changed file that was already parsed in this pass
 is not added back. It waits for the next pass, where it is parsed first.
-The same queue logic is still in Airflow 3.4.1 (read in the code, not
-measured).
+The same queue logic is still in Airflow 3.4.1 (read in the code). On 3.4.1
+the pass at 5,000 DAGs was shorter, but the beat shows the same pattern
+([rerun](#rerun-on-airflow-341-plan-11)).
 
 - At 100 and 1,000 DAGs a pass is shorter than `min_file_process_interval`
   (30 s), so the queue is often empty and a changed file is picked up within
@@ -310,10 +318,86 @@ modes include fetching the files.
   #76188 (merged 9 November 2026), released in Airflow 3.4.1 (11 December
   2026). Airflow 3.2.x, 3.3.x and 3.4.0 still have it.
 
+## Rerun on Airflow 3.4.1 (plan 1.1)
+
+All results above are from Airflow 3.2.2, the version Helm chart 1.22.0
+installs by default. Airflow 3.4.1 fixes the bug found in test 7, so plan 1.1
+([change log](test-plan.md)) reran tests 1-2, 5 and 7 at 5,000 DAGs on
+Airflow 3.4.1, on 24 December 2026. Only the Airflow image and the chart's
+`airflowVersion` changed; the machine, settings, DAGs and tests are the same.
+Raw data is in [results/airflow-3.4.1/](../results/airflow-3.4.1/), and the
+tables below are printed by `tests/summarize.py --airflow-3.4.1`.
+
+### Deploy and roll back one DAG
+
+| DAGs | Mode | Test | T2 − T0 median / slowest | T1 − T0 median | T2 − T1 median | Runs |
+|---|---|---|---|---|---|---|
+| 5,000 | GitSync | deploy | 144.8 / 162.9 | 11.6 | 133.3 | 10/10 ok |
+| 5,000 | GitSync | rollback | 145.8 / 151.6 | 14.7 | 130.3 | 10/10 ok |
+| 5,000 | GitDagBundle | deploy | 58.9 / 82.3 | 9.8 | 45.1 | 10/10 ok |
+| 5,000 | GitDagBundle | rollback | 64.8 / 74.5 | 16.0 | 51.2 | 10/10 ok |
+
+| Mode | Test | Airflow 3.2.2 median | Airflow 3.4.1 median | Beat on 3.2.2, median | Beat on 3.4.1, median |
+|---|---|---|---|---|---|
+| GitSync | deploy | 173.7 | 144.8 | 195.1 | 159.4 |
+| GitSync | rollback | 178.8 | 145.8 | | |
+| GitDagBundle | deploy | 70.0 | 58.9 | 88.3 | 80.6 |
+| GitDagBundle | rollback | 74.1 | 64.8 | | |
+
+The beat (see [the wait at 5,000 DAGs](#why-a-change-takes-about-70-s-at-5000-dags))
+is from `tests/beat.py` on the same files. On 3.4.1 it was 157.0-168.8 s for
+GitSync and 75.2-81.5 s for GitDagBundle, with the same 6.6-35.0 s pauses.
+
+- Both modes were faster on 3.4.1: GitSync by about 29 s, GitDagBundle by
+  about 10 s. Delivery (T1 − T0) did not change; the gain is in the parse
+  wait, because one pass over the files took less time (159 s against 195 s
+  for GitSync, 81 s against 88 s for GitDagBundle).
+- GitDagBundle is still 2.2-2.5 times faster than GitSync at 5,000 DAGs
+  (deploy 2.5, rollback 2.2; on 3.2.2 both were 2.4-2.5).
+- Each version has one set of 10 runs on a different day, so the size of the
+  gain is a likely result, not a proven one. The reason for the shorter pass
+  was not investigated.
+
+### Code change during a run
+
+| DAGs | Mode | Run | Steps 1, 2, 3 used | Rerun of step 1 used | Run records a bundle version | Change visible after (s) | Visible before step 2 | Run state |
+|---|---|---|---|---|---|---|---|---|
+| 5,000 | GitSync | 1 | old, new, new | new | no | 125.618 | False | success |
+| 5,000 | GitSync | 2 | old, new, new | new | no | 79.255 | True | success |
+| 5,000 | GitSync | 3 | old, new, new | new | no | 50.574 | True | success |
+| 5,000 | GitDagBundle | 1 | old, old, old | old | yes | 37.560 | True | success |
+| 5,000 | GitDagBundle | 2 | old, old, old | old | yes | 37.667 | True | success |
+| 5,000 | GitDagBundle | 3 | old, old, old | old | yes | 29.783 | True | success |
+
+- Same behavior as on 3.2.2 in every run: GitDagBundle keeps a run, and a
+  rerun of its tasks, on the version it started with; GitSync switches the
+  next tasks of the same run to the new code.
+- The change became visible sooner than on 3.2.2 (GitSync 212, 138 and 44 s;
+  GitDagBundle 90, 74 and 45 s), in line with the shorter pass.
+
+### Migration from GitSync to GitDagBundle
+
+| DAGs | Run | Helm upgrade (s) | All DAGs in new bundle (s) | Import errors after | Run in progress ended | DAG runs in history before → after | Switch back (s) | Status |
+|---|---|---|---|---|---|---|---|---|
+| 5,000 | 1 | 31.5 | 137.3 | 0 | success | 4 → 4 | 135.2 | ok |
+| 5,000 | 2 | 23.0 | 133.5 | 0 | success | 5 → 5 | 139.3 | ok |
+| 5,000 | 3 | 23.7 | 138.4 | 0 | success | 6 → 6 | 141.6 | ok |
+
+- All three runs finished, against one of three on 3.2.2. The bundle that
+  was switched off and on again was saved as active each time, so the fix in
+  3.4.1 works in this setup.
+- All 5,001 DAGs were back in the new bundle after about 135 s, against
+  266.8 s in the one complete run on 3.2.2.
+- The DAG run in progress still lost its running task, as on 3.2.2: in each
+  run step 1 was stopped by the switch, marked failed about 322 s after it
+  started, retried at once, and the retry succeeded
+  (`probe_task_tries.json`). Steps 2 and 3 then ran normally. Plan for one
+  retry of each running task when switching modes.
+
 ## Failed and incomplete runs
 
-- No official run crashed or was repeated. The run scripts kept a crashed
-  attempt as a failed run, but none was needed.
+- No official run crashed or was repeated, in plan 1.0 or in plan 1.1. The
+  run scripts kept a crashed attempt as a failed run, but none was needed.
 - Test 7 at 5,000 DAGs, runs 2 and 3: "incomplete", kept as recorded and
   explained above.
 
@@ -338,5 +422,9 @@ modes include fetching the files.
 platform/up.sh --mode gitsync --count 1000      # or gitdagbundle, gitdagbundle-10repo, local
 tests/measure.py deploy-rollback --runs 10
 tests/summarize.py                               # the tables on this page
+tests/summarize.py --airflow-3.4.1               # the plan 1.1 tables
 tests/beat.py                                    # the beat table (wait at 5,000 DAGs)
 ```
+
+The lab is set to Airflow 3.4.1 since plan 1.1. To rerun plan 1.0 on Airflow
+3.2.2, check out its tag first: `git checkout plan-v1`.
