@@ -1,0 +1,272 @@
+# Results
+
+Plan version: 1.0 (tag `plan-v1`). Official runs: 22-23 December 2026.
+
+This page summarizes every official run in [results/](../results/). The
+tables are printed by [tests/summarize.py](../tests/summarize.py) from the raw
+CSV files, so each number can be checked against them. Dry runs are not used.
+
+## Short answer
+
+- **Deploy and rollback.** At 100 DAGs the two modes are tied (median 15 s).
+  At 1,000 GitDagBundle shows a change in 15 s and GitSync in 36 s. At 5,000
+  it is 70 s against 174 s. Both get the commit in about the same time
+  (11-19 s, set by the 30 s refresh interval); the difference is how long the
+  changed file then waits to be parsed.
+- **Against copying the file by hand (baseline B).** At 5,000 DAGs even a file
+  copied straight into the DAG folder takes 70 s to show, the same as
+  GitDagBundle. That wait comes from the DAG processor working through 5,000
+  files, not from Git. GitSync adds about 104 s on top of it.
+- **Runs in progress.** When code changes during a run, GitDagBundle keeps the
+  whole run, and a rerun of its tasks, on the code version it started with.
+  GitSync switches the next tasks of the same run to the new code. This held
+  in all 9 runs per mode.
+- **10 teams at once.** Same picture as single deploys: GitDagBundle is about
+  2.5 times faster at 1,000 and 5,000 DAGs. With one shared repository about
+  43 pushes per round are rejected and retried; one repository per team
+  (GitDagBundle only) removes them.
+- **Broken DAGs.** Same in both modes: CI stopped all 7 break types, and when
+  pushed past CI no break affected any other DAG.
+- **Full parse.** Same time and CPU in both modes. GitDagBundle used more peak
+  memory at 5,000 DAGs (488 MB against 415 MB).
+- **Migration.** Switching from GitSync to GitDagBundle needed only the Helm
+  values change. At 5,000 DAGs two of three runs did not finish, because of a
+  bug in Airflow 3.2.2 that shows when a bundle is switched off and on again
+  ([NOTE.md](../results/20261223-025906-migrate-gitsync-5000/NOTE.md)).
+
+## Setup
+
+- MacBook Pro, Apple M5 (10 cores), 32 GB, macOS 27.3, on AC power.
+- Colima VM with 8 CPU and 20 GB, kind (Kubernetes 1.37), Helm chart 1.22.0,
+  Airflow 3.2.2 with LocalExecutor, Postgres 17, Gitea inside the cluster.
+- Same settings in both modes: 30 s Git refresh, DAG processor
+  `refresh_interval` 30 s, `min_file_process_interval` 30 s,
+  `parsing_processes` 2. Full list in each run's `environment.json`.
+- Generated DAGs with a fixed seed: 100, 1,000 and 5,000, plus one probe DAG.
+
+## How to read the tables
+
+- **T0** is when `git push` returns. **T1** is when Airflow's DAG source has
+  the new commit. **T2** is when the Airflow API shows the change.
+- **T2 − T0** is the deploy time. T1 − T0 is delivery (mostly waiting for the
+  next 30 s refresh). T2 − T1 is the time the changed file waits to be parsed.
+- Each cell gives the **median / slowest** of the runs, as the plan requires.
+- T2 − T1 below 0.3 s is shorter than the polling step and is shown as
+  "below resolution".
+- All times are in seconds.
+
+## Tests 1 and 2: deploy and roll back one DAG
+
+| DAGs | Mode | Test | T2 − T0 median / slowest | T1 − T0 median | T2 − T1 median | Runs |
+|---|---|---|---|---|---|---|
+| 100 | GitSync | deploy | 15.0 / 30.1 | 12.5 | 2.5 | 10/10 ok |
+| 100 | GitSync | rollback | 18.2 / 31.2 | 15.8 | 2.5 | 10/10 ok |
+| 100 | GitDagBundle | deploy | 15.0 / 25.8 | 15.0 | below resolution | 10/10 ok |
+| 100 | GitDagBundle | rollback | 16.6 / 23.7 | 16.4 | below resolution | 10/10 ok |
+| 1,000 | GitSync | deploy | 36.1 / 50.1 | 14.7 | 20.7 | 10/10 ok |
+| 1,000 | GitSync | rollback | 38.9 / 47.3 | 17.1 | 21.6 | 10/10 ok |
+| 1,000 | GitDagBundle | deploy | 14.9 / 29.3 | 14.8 | below resolution | 10/10 ok |
+| 1,000 | GitDagBundle | rollback | 16.3 / 23.6 | 16.2 | below resolution | 10/10 ok |
+| 5,000 | GitSync | deploy | 173.7 / 192.0 | 16.0 | 157.4 | 10/10 ok |
+| 5,000 | GitSync | rollback | 178.8 / 189.7 | 14.2 | 168.0 | 10/10 ok |
+| 5,000 | GitDagBundle | deploy | 70.0 / 81.4 | 18.5 | 51.6 | 10/10 ok |
+| 5,000 | GitDagBundle | rollback | 74.1 / 82.2 | 11.3 | 56.0 | 10/10 ok |
+
+- Delivery (T1 − T0) is about the same in both modes at every size.
+- GitSync's parse wait grows with the number of DAGs: 2.5 s, 21 s, 157 s.
+  GitDagBundle's is below resolution at 100 and 1,000 and 52-56 s at 5,000.
+- At 100 DAGs there is no real difference.
+
+## Baseline B: copy the file by hand (no Git)
+
+| DAGs | Copy median | T2 − T0 median / slowest | Runs |
+|---|---|---|---|
+| 100 | 0.1 | 1.0 / 1.2 | 10/10 ok |
+| 1,000 | 0.1 | 0.4 / 1.2 | 10/10 ok |
+| 5,000 | 0.1 | 69.6 / 81.2 | 10/10 ok |
+
+The changed file is copied into the DAG folder with `kubectl cp`; T0 is the
+start of the copy.
+
+- At 100 and 1,000 DAGs the change shows in about 1 s, so nearly all of the
+  15 s in the Git modes is waiting for the next refresh.
+- At 5,000 DAGs a copied file takes 70 s, the same as GitDagBundle (70 s). So
+  at that size GitDagBundle adds almost nothing to the processor's own wait.
+  GitSync takes 104 s longer than copying by hand.
+
+## Test 4: 10 teams push at the same time
+
+| DAGs | Mode | All 10 visible after start, median / slowest | Per team T2 − T0, median / slowest | Push retries per round, median / most | Team results | Rows with an effect on other DAGs |
+|---|---|---|---|---|---|---|
+| 100 | GitSync | 16.5 / 34.5 | 9.4 / 31.5 | 42 / 45 | 100/100 ok | 0 |
+| 100 | GitDagBundle | 9.8 / 21.5 | 7.6 / 21.1 | 42 / 45 | 100/100 ok | 0 |
+| 1,000 | GitSync | 38.6 / 51.8 | 28.7 / 49.5 | 43 / 45 | 100/100 ok | 0 |
+| 1,000 | GitDagBundle | 16.0 / 35.4 | 7.3 / 31.1 | 44 / 45 | 100/100 ok | 0 |
+| 5,000 | GitSync | 176.0 / 187.0 | 85.6 / 181.6 | 44 / 45 | 100/100 ok | 0 |
+| 5,000 | GitDagBundle | 79.6 / 91.7 | 75.8 / 90.7 | 44 / 45 | 100/100 ok | 0 |
+
+- Push retries are the same in both modes: they come from the shared
+  repository, not from the delivery mode.
+- The time until all 10 teams' changes are visible follows the single-deploy
+  results: about 2.5 times faster with GitDagBundle at 1,000 and 5,000.
+- No team's change affected another team's DAGs in any round.
+
+### Variant: GitDagBundle with 10 repositories
+
+| DAGs | Mode | All 10 visible after start, median / slowest | Per team T2 − T0, median / slowest | Push retries per round, median / most | Team results | Rows with an effect on other DAGs |
+|---|---|---|---|---|---|---|
+| 100 | GitDagBundle, 10 repos | 9.7 / 22.0 | 8.8 / 21.5 | 0 / 0 | 100/100 ok | 0 |
+| 1,000 | GitDagBundle, 10 repos | 9.4 / 21.0 | 8.3 / 20.4 | 0 / 0 | 100/100 ok | 0 |
+| 5,000 | GitDagBundle, 10 repos | 71.0 / 84.6 | 68.7 / 84.0 | 0 / 0 | 100/100 ok | 0 |
+
+One repository and one bundle per team. The Helm chart supports one git-sync
+repository, so there is no GitSync version of this setup, and the plan keeps
+it out of the comparison.
+
+- No push was rejected: each team pushes to its own repository. All 10 pushes
+  finished within about 1 s, against about 5 s with the shared repository.
+- At 1,000 DAGs all 10 changes were visible after 9.4 s (median), against
+  16.0 s for GitDagBundle with one repository. At 5,000 the gain is small
+  (71.0 s against 79.6 s), because the processor's wait sets the pace.
+- Airflow refreshed all 10 bundles on the same timer: in each round the 10
+  commits reached Airflow within about 0.5 s of each other.
+
+## Test 3: broken DAGs
+
+| DAGs | Mode | Stopped by CI | Shown as import error when pushed past CI | Push → import error shown | Fix reaches DAG source | Push of fix → recovered | Import errors in other files | Runs where the DAG count changed | Runs |
+|---|---|---|---|---|---|---|---|---|---|
+| 100 | GitSync | 7/7 | 4/7 | 26.4–28.4 | 5.8–15.6 | 16.1–26.3 | 0 | 2 | 7/7 ok |
+| 100 | GitDagBundle | 7/7 | 4/7 | 22.2–28.5 | 20.7–26.2 | 22.5–26.6 | 0 | 2 | 7/7 ok |
+| 1,000 | GitSync | 7/7 | 4/7 | 24.2–40.3 | 2.2–11.4 | 20.5–30.2 | 0 | 2 | 7/7 ok |
+| 1,000 | GitDagBundle | 7/7 | 4/7 | 18.1–24.4 | 19.0–25.6 | 20.7–28.2 | 0 | 2 | 7/7 ok |
+| 5,000 | GitSync | 7/7 | 4/7 | 12.4–34.6 | 7.0–14.8 | 22.5–69.1 | 0 | 2 | 7/7 ok |
+| 5,000 | GitDagBundle | 7/7 | 4/7 | 4.1–30.5 | 14.3–19.8 | 20.3–26.9 | 0 | 2 | 7/7 ok |
+
+| Break | What Airflow showed (both modes, all sizes) |
+|---|---|
+| 1-syntax-error | SyntaxError |
+| 2-missing-module | ModuleNotFoundError |
+| 3-duplicate-dag-id | DAG loaded, no error; no change seen in 180 s |
+| 4-missing-owner-and-tags | DAG loaded, no error |
+| 5-slow-parse | DAG loaded, no error |
+| 6-exception-at-import | RuntimeError |
+| 7-task-cycle | AirflowDagCycleException |
+
+- CI stopped every break type in both modes at every size.
+- Pushed past CI, four breaks showed as an import error for their own file.
+  Missing owner and tags, and slow top-level code, loaded as normal DAGs (the
+  DAG count rose by one because each break is a new file).
+- A duplicate `dag_id` gave no error in either mode: Airflow kept a DAG with
+  that id loaded. Only CI catches it.
+- No break caused an import error in any other file, in either mode.
+- Fix and recovery times depend on where in the 30 s refresh cycle the fix is
+  pushed, and the test pushes it right after the break shows. They stay
+  within about one refresh cycle plus parsing in both modes.
+
+## Test 5: code change during a run
+
+| DAGs | Mode | Run | Steps 1, 2, 3 used | Rerun of step 1 used | Run records a bundle version | Change visible after (s) | Visible before step 2 | Run state |
+|---|---|---|---|---|---|---|---|---|
+| 100 | GitSync | 1 | old, new, new | new | no | 12.724 | True | success |
+| 100 | GitSync | 2 | old, new, new | new | no | 5.568 | True | success |
+| 100 | GitSync | 3 | old, new, new | new | no | 31.592 | True | success |
+| 100 | GitDagBundle | 1 | old, old, old | old | yes | 27.866 | True | success |
+| 100 | GitDagBundle | 2 | old, old, old | old | yes | 29.715 | True | success |
+| 100 | GitDagBundle | 3 | old, old, old | old | yes | 23.895 | True | success |
+| 1,000 | GitSync | 1 | old, new, new | new | no | 27.436 | True | success |
+| 1,000 | GitSync | 2 | old, new, new | new | no | 53.977 | True | success |
+| 1,000 | GitSync | 3 | old, new, new | new | no | 41.302 | True | success |
+| 1,000 | GitDagBundle | 1 | old, old, old | old | yes | 26.382 | True | success |
+| 1,000 | GitDagBundle | 2 | old, old, old | old | yes | 23.033 | True | success |
+| 1,000 | GitDagBundle | 3 | old, old, old | old | yes | 23.316 | True | success |
+| 5,000 | GitSync | 1 | old, new, new | new | no | 212.270 | False | success |
+| 5,000 | GitSync | 2 | old, new, new | new | no | 137.717 | False | success |
+| 5,000 | GitSync | 3 | old, new, new | new | no | 43.683 | True | success |
+| 5,000 | GitDagBundle | 1 | old, old, old | old | yes | 90.092 | True | success |
+| 5,000 | GitDagBundle | 2 | old, old, old | old | yes | 74.255 | True | success |
+| 5,000 | GitDagBundle | 3 | old, old, old | old | yes | 45.215 | True | success |
+
+The probe DAG has 3 steps of 120 s; the change is pushed while step 1 runs.
+
+- GitDagBundle: every run stayed on the old code, and so did the rerun of
+  step 1. Each run records the bundle version it started with. This is the
+  documented behavior the plan expected.
+- GitSync: steps 2 and 3 of the same run used the new code, and so did the
+  rerun. At 5,000 DAGs this happened in runs 1 and 2 even before the API
+  showed the change, because tasks read the files from disk.
+
+## Test 6: full parse
+
+| DAGs | Mode | From pod start, median / slowest | From container start, median | CPU s, median | Peak memory MB, median / highest | Runs |
+|---|---|---|---|---|---|---|
+| 100 | GitSync | 11.3 / 13.0 | 6.3 | 7.3 | 280 / 284 | 10/10 ok |
+| 100 | GitDagBundle | 10.1 / 10.8 | 6.9 | 7.6 | 287 / 288 | 10/10 ok |
+| 1,000 | GitSync | 32.2 / 38.6 | 26.8 | 42.6 | 317 / 320 | 10/10 ok |
+| 1,000 | GitDagBundle | 31.8 / 36.0 | 27.3 | 44.0 | 339 / 342 | 10/10 ok |
+| 5,000 | GitSync | 157.0 / 166.1 | 151.2 | 250.1 | 415 / 423 | 10/10 ok |
+| 5,000 | GitDagBundle | 159.9 / 162.1 | 155.7 | 257.8 | 488 / 504 | 10/10 ok |
+
+The DAG processor is restarted; the main number runs from pod start, so both
+modes include fetching the files.
+
+- Time and CPU are about the same in both modes, as the plan expected.
+- GitDagBundle used more peak memory: +7 MB at 100, +22 MB at 1,000 and
+  +73 MB (18 %) at 5,000.
+
+## Test 7: migration from GitSync to GitDagBundle
+
+| DAGs | Run | Helm upgrade (s) | All DAGs in new bundle (s) | Import errors after | Run in progress ended | DAG runs in history before → after | Switch back (s) | Status |
+|---|---|---|---|---|---|---|---|---|
+| 100 | 1 | 23.0 | 25.1 | 0 | success | 4 → 4 | 23.4 | ok |
+| 100 | 2 | 23.2 | 23.3 | 0 | success | 5 → 5 | 23.3 | ok |
+| 100 | 3 | 22.4 | 24.6 | 0 | success | 6 → 6 | 23.7 | ok |
+| 1,000 | 1 | 22.5 | 34.2 | 0 | success | 4 → 4 | 36.9 | ok |
+| 1,000 | 2 | 22.5 | 34.2 | 0 | success | 5 → 5 | 101.8 | ok |
+| 1,000 | 3 | 23.0 | 37.1 | 0 | success | 6 → 6 | 39.3 | ok |
+| 5,000 | 1 | 23.7 | 266.8 | 0 | success | 4 → 4 | 154.4 | ok |
+| 5,000 | 2 | 23.1 | not within 900 s | 0 | failed | 5 → 5 | 155.8 | incomplete |
+| 5,000 | 3 | 23.2 | not within 900 s | 0 | success | 6 → 6 | 150.0 | incomplete |
+
+- The only change needed was the Helm values (`mode-gitsync.yaml` to
+  `mode-gitdagbundle.yaml`). No connection or image change was needed.
+- DAG run history was kept in every run.
+- The DAG run in progress lost its running task. In 8 of 9 runs, step 1 was
+  stopped by the switch, marked failed about 320 s after it started and
+  retried, and the retry succeeded (`probe_task_tries.json` in each folder).
+  In run 2 at 5,000, step 1 failed after about 20 s and the retry came at
+  once, before the DAG was back in the new bundle, so it failed too.
+- At 5,000 DAGs, runs 2 and 3 did not get all DAGs back within 900 s. The
+  cause is a bug in Airflow 3.2.2: when a Git bundle that was switched off is
+  switched on again, the DAG processor does not save it as active, and its
+  DAGs keep being marked stale every 60 s. At 100 and 1,000 DAGs a full parse
+  is shorter than 60 s, so the bug does not show. Details, evidence and a
+  workaround are in
+  [NOTE.md](../results/20261223-025906-migrate-gitsync-5000/NOTE.md).
+
+## Failed and incomplete runs
+
+- No official run crashed or was repeated. The run scripts kept a crashed
+  attempt as a failed run, but none was needed.
+- Test 7 at 5,000 DAGs, runs 2 and 3: "incomplete", kept as recorded and
+  explained above.
+
+## Limits
+
+- One machine, one local Kubernetes cluster and a Git server inside it. A
+  real cluster with a remote Git server will add network time to delivery.
+- The DAGs are generated and simple. Heavier top-level code would make every
+  parse wait longer, in both modes.
+- The 30 s intervals and 2 parsing processes are the same in both modes, but
+  other values will move the numbers. More parsing processes would shorten
+  the waits at 5,000 DAGs.
+- At 5,000 DAGs the DAG processor's own wait is about as long as GitDagBundle's
+  whole deploy time, so that size mainly shows what the processor can do on
+  this machine.
+
+## Reproduce
+
+```bash
+platform/up.sh --mode gitsync --count 1000      # or gitdagbundle, gitdagbundle-10repo, local
+tests/measure.py deploy-rollback --runs 10
+tests/summarize.py                               # the tables on this page
+```
