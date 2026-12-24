@@ -74,3 +74,13 @@ python -c "from airflow.dag_processing.bundles.manager import DagBundlesManager;
 
 Related upstream work on bundles being marked inactive by mistake (a
 different trigger): apache/airflow PR #69698 and PR #74372.
+
+## Update, 24 December 2026: fixed upstream
+
+This bug was already fixed in Airflow before these runs: apache/airflow PR
+#76188, "Fix Dag bundle sync losing updates when a bundle reads a
+connection" (merged 9 November 2026), released in Airflow 3.4.1 (release
+notes dated 11 December 2026). The fix creates the bundles and their URL
+templates before it loads the `dag_bundle` rows, so the rows stay attached.
+Airflow 3.2.x (used in this lab), 3.3.x and 3.4.0 do not have the fix.
+PR #69698 and PR #74372, named above, were closed without being merged.

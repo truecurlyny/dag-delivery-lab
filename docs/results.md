@@ -35,7 +35,8 @@ except in one marked part of the section on the wait at 5,000 DAGs.
 - **Migration.** Switching from GitSync to GitDagBundle needed only the Helm
   values change. At 5,000 DAGs two of three runs did not finish, because of a
   bug in Airflow 3.2.2 that shows when a bundle is switched off and on again
-  ([NOTE.md](../results/20261223-025906-migrate-gitsync-5000/NOTE.md)).
+  ([NOTE.md](../results/20261223-025906-migrate-gitsync-5000/NOTE.md)). The
+  bug is fixed in Airflow 3.4.1.
 
 ## Setup
 
@@ -105,6 +106,8 @@ the current one is empty (Airflow 3.2.2, `airflow/dag_processing/manager.py`,
 `_run_parsing_loop`). When a bundle gets a new commit, the files still in the
 queue are re-sorted, but a changed file that was already parsed in this pass
 is not added back. It waits for the next pass, where it is parsed first.
+The same queue logic is still in Airflow 3.4.1 (read in the code, not
+measured).
 
 - At 100 and 1,000 DAGs a pass is shorter than `min_file_process_interval`
   (30 s), so the queue is often empty and a changed file is picked up within
@@ -302,7 +305,10 @@ modes include fetching the files.
   DAGs keep being marked stale every 60 s. At 100 and 1,000 DAGs a full parse
   is shorter than 60 s, so the bug does not show. Details, evidence and a
   workaround are in
-  [NOTE.md](../results/20261223-025906-migrate-gitsync-5000/NOTE.md).
+  [NOTE.md](../results/20261223-025906-migrate-gitsync-5000/NOTE.md). The
+  bug was already fixed upstream before these runs, in apache/airflow PR
+  #76188 (merged 9 November 2026), released in Airflow 3.4.1 (11 December
+  2026). Airflow 3.2.x, 3.3.x and 3.4.0 still have it.
 
 ## Failed and incomplete runs
 
