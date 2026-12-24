@@ -4,7 +4,8 @@ Plan version: 1.0 (tag `plan-v1`). Official runs: 22-23 December 2026.
 
 This page summarizes every official run in [results/](../results/). The
 tables are printed by [tests/summarize.py](../tests/summarize.py) from the raw
-CSV files, so each number can be checked against them. Dry runs are not used.
+CSV files, so each number can be checked against them. Dry runs are not used,
+except in one marked part of the section on the wait at 5,000 DAGs.
 
 ## Short answer
 
@@ -16,7 +17,9 @@ CSV files, so each number can be checked against them. Dry runs are not used.
 - **Against copying the file by hand (baseline B).** At 5,000 DAGs even a file
   copied straight into the DAG folder takes 70 s to show, the same as
   GitDagBundle. That wait comes from the DAG processor working through 5,000
-  files, not from Git. GitSync adds about 104 s on top of it.
+  files, not from Git: a changed file waits for the processor's current pass
+  over all files to end ([why](#why-a-change-takes-about-70-s-at-5000-dags)).
+  GitSync adds about 104 s on top of it.
 - **Runs in progress.** When code changes during a run, GitDagBundle keeps the
   whole run, and a rerun of its tasks, on the code version it started with.
   GitSync switches the next tasks of the same run to the new code. This held
@@ -93,6 +96,64 @@ start of the copy.
 - At 5,000 DAGs a copied file takes 70 s, the same as GitDagBundle (70 s). So
   at that size GitDagBundle adds almost nothing to the processor's own wait.
   GitSync takes 104 s longer than copying by hand.
+
+## Why a change takes about 70 s at 5,000 DAGs
+
+The DAG processor parses files from a queue, newest-modified first
+(`file_parsing_sort_mode = modified_time`), and builds a new queue only when
+the current one is empty (Airflow 3.2.2, `airflow/dag_processing/manager.py`,
+`_run_parsing_loop`). When a bundle gets a new commit, the files still in the
+queue are re-sorted, but a changed file that was already parsed in this pass
+is not added back. It waits for the next pass, where it is parsed first.
+
+- At 100 and 1,000 DAGs a pass is shorter than `min_file_process_interval`
+  (30 s), so the queue is often empty and a changed file is picked up within
+  about a second. That is why T2 − T1 is below resolution.
+- At 5,000 DAGs a pass is longer than that, so a changed file waits for the
+  current pass to end.
+
+The official runs show this in the time from one change becoming visible to
+the next one becoming visible (the "beat"), printed by
+[tests/beat.py](../tests/beat.py):
+
+| DAGs | Mode | Steps | Gap before push, min-max | Beat min / median / max |
+|---|---|---|---|---|
+| 100 | GitSync | 19 | 6.6-34.9 | 29.0 / 30.3 / 60.5 |
+| 100 | GitDagBundle | 19 | 6.6-34.9 | 30.2 / 30.4 / 60.7 |
+| 1,000 | GitSync | 19 | 6.6-34.9 | 29.8 / 59.6 / 62.8 |
+| 1,000 | GitDagBundle | 19 | 6.6-34.9 | 29.9 / 30.1 / 60.0 |
+| 5,000 | GitSync | 19 | 6.6-35.0 | 186.7 / 195.1 / 200.0 |
+| 5,000 | GitDagBundle | 19 | 6.6-35.0 | 86.1 / 88.3 / 96.4 |
+
+- At 100 and 1,000 DAGs the beat is 30 s or 60 s: the 30 s Git refresh sets
+  the pace.
+- At 5,000 DAGs with GitDagBundle each change became visible 86-96 s after the
+  previous one, in all 19 steps, however long delivery took. So one pass took
+  about 88 s.
+- For GitSync at 5,000 DAGs the beat was 187-200 s. A likely reason is that
+  git-sync checks out a new copy of the repository for each commit, so every
+  file looks changed and the whole set is parsed again. This was not checked
+  further.
+
+The test starts each step 5-35 s after the previous change became visible,
+which is always early in a pass. So the measured wait at 5,000 DAGs is close
+to one pass minus that pause, which is why those results are so steady. A
+push at a random moment would wait from 0 to one pass, about half a pass on
+average. Both modes were paced the same way, so the comparison holds; the
+absolute number depends on the pacing.
+
+**Live check (dry runs, not part of the official results).** On 24 December
+2026 the lab was rebuilt at 5,000 DAGs in GitDagBundle mode; data and notes
+are in
+[results/investigations/20261224-wait-at-5000/](../results/investigations/20261224-wait-at-5000/).
+One pass took about 103-108 s that day. With the official pacing, changes
+became visible on a 107 s beat (106.7-107.8 s). Before a run with a fixed 60 s pause, the
+expected wait was written down as about 107 − 60 ≈ 47 s; the steps with a
+previous step took 42.7-47.7 s.
+
+What shortens the wait at that size is anything that shortens a pass: more
+parsing processes, more DAG processors, or lighter DAG files. With
+GitDagBundle the delivery method adds almost nothing to it.
 
 ## Test 4: 10 teams push at the same time
 
@@ -261,7 +322,9 @@ modes include fetching the files.
   the waits at 5,000 DAGs.
 - At 5,000 DAGs the DAG processor's own wait is about as long as GitDagBundle's
   whole deploy time, so that size mainly shows what the processor can do on
-  this machine.
+  this machine. The wait there also depends on when a push lands in the
+  processor's pass, so it depends on the test's pacing (see the section on
+  the wait at 5,000 DAGs).
 
 ## Reproduce
 
@@ -269,4 +332,5 @@ modes include fetching the files.
 platform/up.sh --mode gitsync --count 1000      # or gitdagbundle, gitdagbundle-10repo, local
 tests/measure.py deploy-rollback --runs 10
 tests/summarize.py                               # the tables on this page
+tests/beat.py                                    # the beat table (wait at 5,000 DAGs)
 ```

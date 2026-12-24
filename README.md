@@ -43,6 +43,7 @@ generator/      DAG generator (fixed seed)
 team-template/  repository template for a team, with CI checks
 tests/          measurement scripts
 results/        raw CSV files and environment details for each run
+                (results/investigations/: extra checks, not official runs)
 docs/           test plan and results summary
 ```
 
@@ -64,6 +65,7 @@ tests/measure.py full-parse --runs 10          # test 6
 tests/measure.py migrate --runs 3              # test 7 (starts in gitsync)
 tests/measure.py baseline --runs 10            # baseline B (mode local)
 tests/summarize.py                             # summary tables (docs/results.md)
+tests/beat.py                                  # time between visible changes (docs/results.md)
 
 platform/down.sh                               # delete the cluster
 ```

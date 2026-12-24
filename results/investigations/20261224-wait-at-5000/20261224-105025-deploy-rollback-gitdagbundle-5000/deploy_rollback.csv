@@ -1,0 +1,3 @@
+run_id,mode,size,test,iteration,marker,commit,t0_utc,t1_delivery_s,t2_visible_s,parse_s,status
+20261224-105025-deploy-rollback-gitdagbundle-5000,gitdagbundle,5000,1-deploy,1,20261224-105025-deploy-rollback-gitdagbundle-5000-1,8399a6487176,2026-12-24T15:50:26.247+00:00,21.009,66.121,45.113,ok
+20261224-105025-deploy-rollback-gitdagbundle-5000,gitdagbundle,5000,2-rollback,1,v0,b5c8a4e857c2,2026-12-24T15:51:52.432+00:00,25.025,71.324,46.299,ok

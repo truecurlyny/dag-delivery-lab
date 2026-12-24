@@ -1,0 +1,7 @@
+run_id,mode,size,test,iteration,marker,commit,t0_utc,t1_delivery_s,t2_visible_s,parse_s,status
+20261224-105635-deploy-rollback-gitdagbundle-5000,gitdagbundle,5000,1-deploy,1,20261224-105635-deploy-rollback-gitdagbundle-5000-1,1d5d00e0362a,2026-12-24T15:56:35.495+00:00,14.017,18.141,4.124,ok
+20261224-105635-deploy-rollback-gitdagbundle-5000,gitdagbundle,5000,2-rollback,1,20261224-105025-deploy-rollback-gitdagbundle-5000-2,e2863349c6a2,2026-12-24T15:57:13.702+00:00,6.036,86.884,80.848,ok
+20261224-105635-deploy-rollback-gitdagbundle-5000,gitdagbundle,5000,1-deploy,2,20261224-105635-deploy-rollback-gitdagbundle-5000-2,476d1738c8fe,2026-12-24T15:58:51.533+00:00,28.748,95.771,67.022,ok
+20261224-105635-deploy-rollback-gitdagbundle-5000,gitdagbundle,5000,2-rollback,2,20261224-105025-deploy-rollback-gitdagbundle-5000-2,e60043a86946,2026-12-24T16:00:48.095+00:00,2.836,86.999,84.163,ok
+20261224-105635-deploy-rollback-gitdagbundle-5000,gitdagbundle,5000,1-deploy,3,20261224-105635-deploy-rollback-gitdagbundle-5000-3,bd3d9666fb03,2026-12-24T16:02:34.693+00:00,16.741,87.585,70.844,ok
+20261224-105635-deploy-rollback-gitdagbundle-5000,gitdagbundle,5000,2-rollback,3,20261224-105025-deploy-rollback-gitdagbundle-5000-2,ca9aacff8366,2026-12-24T16:04:23.890+00:00,28.180,86.067,57.886,ok
